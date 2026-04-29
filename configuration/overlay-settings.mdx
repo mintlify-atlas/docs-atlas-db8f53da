@@ -1,0 +1,108 @@
+---
+title: "Overlay settings: enable and configure the overlay"
+description: "A tour of the Status Quar settings screen: what each group controls and how persistent settings are stored with Jetpack DataStore."
+---
+
+The Status Quar settings screen is the single place where you control every aspect of the overlay. Open it by launching the Status Quar app from your home screen or app drawer. The screen is a scrollable list of collapsible groups, each covering a distinct area of configuration. All changes are written immediately to Jetpack DataStore — there is no save button and no restart required.
+
+## Settings tree groups
+
+The settings are organised into a tree of groups. When you open the app, only the **Overlay** group is expanded by default; tap any group header to expand or collapse it.
+
+| Group | What it controls |
+|---|---|
+| **Overlay** | Master enable/disable switch and accessibility service status |
+| **Display** | Which overlay elements are visible |
+| **Appearance** | Theme, font, scale, animation, and capsule style |
+| **Layout** | Spacing, lane clearance, vertical offsets, and lane merging |
+| **Elements** | Per-pill alignment, order, offset, color, weight, and size |
+
+<Info>
+The TIME element is always visible. You can hide Date, Battery, GIF, and Weather individually from the Display group.
+</Info>
+
+## Overlay group
+
+The Overlay group controls whether the overlay is active at all.
+
+<ParamField path="enabled" type="boolean" default="true">
+  Master toggle for the entire overlay. When off, the accessibility service keeps running but no pills are drawn on the status bar.
+</ParamField>
+
+### Accessibility service status
+
+Status Quar draws its overlay through Android's accessibility service framework. The Overlay group header shows one of three states:
+
+| State | Meaning |
+|---|---|
+| **Setup required** | The accessibility service has not been granted. Tap the banner to open Android's Accessibility settings. |
+| **Ready and visible** | Service is active and the overlay is enabled. |
+| **Service active, overlay hidden** | Service is running but the `enabled` toggle is off. |
+
+<Warning>
+The overlay cannot appear until you grant the accessibility service permission. See [Permissions](/build/permissions) for the full setup walkthrough.
+</Warning>
+
+<Steps>
+  <Step title="Open Status Quar">
+    Launch the app from your home screen or app drawer.
+  </Step>
+  <Step title="Tap the accessibility banner">
+    If the banner reads "Setup required", tap it to open Android's Accessibility settings page.
+  </Step>
+  <Step title="Enable Status Quar">
+    Find Status Quar in the list and toggle it on.
+  </Step>
+  <Step title="Return to the app">
+    The banner disappears and the overlay becomes active immediately.
+  </Step>
+</Steps>
+
+## Display group
+
+The Display group lets you show or hide individual overlay elements without touching their layout or appearance settings.
+
+<ParamField path="showDate" type="boolean" default="true">
+  Show or hide the date pill. Hiding it removes it from the lane entirely; its slot in the lane order is freed.
+</ParamField>
+
+<ParamField path="showBattery" type="boolean" default="true">
+  Show or hide the battery pill.
+</ParamField>
+
+<ParamField path="showGif" type="boolean" default="true">
+  Show or hide the GIF/compass pill. The pill only appears if you have also selected a GIF file in the GIF element editor.
+</ParamField>
+
+<ParamField path="showWeather" type="boolean" default="true">
+  Show or hide the weather pill. Requires a location source to be configured; see [Weather setup](/configuration/weather-setup).
+</ParamField>
+
+<ParamField path="use24HourTime" type="boolean" default="false">
+  Switch the time pill between 12-hour (e.g. 3:45 PM) and 24-hour (e.g. 15:45) format.
+</ParamField>
+
+## Persistent settings with Jetpack DataStore
+
+Every setting is stored in a Jetpack DataStore preferences file named `status_bar_prefs`. The `Prefs` class exposes each value as a Kotlin `Flow`, so the overlay reacts to changes in real time — you can adjust a slider and watch the pill update on the status bar without leaving the settings screen.
+
+<Tip>
+Because settings are persisted to DataStore, they survive app restarts and device reboots. You only need to re-grant the accessibility service if Android revokes it (for example after a factory reset).
+</Tip>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Appearance" icon="palette" href="/configuration/appearance">
+    Theme, font family, font scale, animation speed, and per-element colors and weights.
+  </Card>
+  <Card title="Layout" icon="layout" href="/configuration/layout">
+    Lane clearance, element padding, vertical offsets, and merged lanes.
+  </Card>
+  <Card title="Weather setup" icon="cloud" href="/configuration/weather-setup">
+    Location mode, ZIP code, and weather backdrop configuration.
+  </Card>
+  <Card title="Accessibility service" icon="shield" href="/reference/accessibility-service">
+    Technical details about the accessibility service used by Status Quar.
+  </Card>
+</CardGroup>

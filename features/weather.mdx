@@ -1,0 +1,147 @@
+---
+title: "Live weather pill and hourly forecast in Status Quar"
+description: "Status Quar shows real-time temperature, wind speed, and condition icons in a status bar pill, with an expandable 24-hour hourly forecast card."
+---
+
+The weather pill puts the current temperature and wind conditions in your status bar at a glance. Tap it to expand a full hourly forecast card. The app fetches weather data automatically every 10 minutes and falls back through three providers — Google Weather API, the National Weather Service, and Open-Meteo — until it gets a successful response.
+
+## Weather pill
+
+The compact pill displays three pieces of live data side by side:
+
+- **Temperature** — current temperature in °F
+- **Wind** — steady wind speed in mph; if gusts exceed steady wind by more than 1 mph, the display becomes `steady↑gust_delta` (e.g. `12↑5` means 12 mph steady with a 5 mph gust above that)
+- **Condition label** — a short text label derived from the weather condition code, such as `Sunny`, `Cloudy`, or `T-Storm`; long labels scroll as a marquee
+
+When a refresh is in progress, the wind field shows `"..."` and the condition label shows `"Updating..."` until new data arrives.
+
+The pill background and stroke color adapt to the current backdrop type in immersive mode:
+
+| Backdrop | Visual treatment |
+|---|---|
+| Sunny | Warm glow, brightness adjusted to solar elevation |
+| Cloudy | Muted grey bunches |
+| Rainy | Rain streak animation |
+| Snowy | Snow crystal animation |
+| Thunderstorm | Lightning bolt accent |
+| Windy | Wind streak animation |
+
+## Expanded weather card
+
+Tap the weather pill to open the hourly forecast card. It expands with a spring morph animation and shows:
+
+- **Hourly temperature strip** — up to 24 hours of temperature readings
+- **Hourly condition icons** — the condition code for each hour mapped to a visual icon
+- **Hourly wind speeds** — per-hour wind readings in mph
+- **Location source** — where your coordinates came from (`device`, `cache`, or `zip`)
+- **Last fetched time** — how long ago the data was retrieved
+
+Tap anywhere outside the card to collapse it.
+
+## Weather data sources
+
+The app tries each source in order, using the first successful response.
+
+<Tabs>
+  <Tab title="Google Weather API">
+    The primary source. Provides current conditions plus a 24-hour hourly forecast including temperature, wind speed, gust speed, and condition type strings.
+
+    **Requires:** A Google Weather API key set at build time via `GOOGLE_WEATHER_API_KEY` in your `local.properties` or environment. If the key is blank, this source is skipped.
+
+    **Coverage:** Global.
+
+    The raw condition type string (e.g. `CLEAR`) is converted to a numeric code by `google_condition_to_code` before being stored.
+  </Tab>
+  <Tab title="NWS (National Weather Service)">
+    The secondary source, used when Google Weather is unavailable or unconfigured.
+
+    **Requires:** Nothing — the NWS API is free and requires no key.
+
+    **Coverage:** United States only. Requests that fall outside US territory will fail silently and the app moves on to Open-Meteo.
+
+    The app queries the NWS points endpoint to resolve the nearest forecast grid, then fetches the closest observation station. It scores up to eight candidate stations by age and distance, picking the freshest and nearest reading. Hourly temperature and wind arrays are bias-corrected against the current observation before being stored.
+  </Tab>
+  <Tab title="Open-Meteo">
+    The global fallback. Always free, no API key required, and covers every location on Earth.
+
+    **Requires:** Nothing.
+
+    **Coverage:** Global.
+
+    Fetches current conditions and a same-day hourly forecast using the WMO weather code format. The numeric weather code maps directly to the internal condition code system.
+  </Tab>
+</Tabs>
+
+<Info>
+All three sources are tried automatically. You do not need to select a source manually — the app uses whichever one responds first and successfully.
+</Info>
+
+## Location modes
+
+<Tabs>
+  <Tab title="System GPS location">
+    Uses the device's fused location provider to get your current coordinates. The app requests `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION`. Once retrieved, the location is cached for up to **1 hour** (`WEATHER_LOCATION_CACHE_MAX_AGE_MILLIS`) to avoid unnecessary location requests.
+
+    If location permission is denied, the device location service is disabled, or no location is available, the app falls back to the ZIP code location mode automatically.
+  </Tab>
+  <Tab title="ZIP code">
+    You can enter a US ZIP code in Settings › Weather. The app resolves the ZIP to latitude/longitude coordinates using the Zippopotam.us geocoding API (`api.zippopotam.us/us/{zip}`), then uses those coordinates for all weather requests.
+
+    ZIP code mode works without any location permission. It is the only option available outside the US when GPS is unavailable.
+  </Tab>
+</Tabs>
+
+<Steps>
+  <Step title="Open Settings">
+    Launch the Status Quar settings screen from the notification or app launcher.
+  </Step>
+  <Step title="Navigate to Weather setup">
+    Tap the **Weather** section in the settings tree to expand it.
+  </Step>
+  <Step title="Choose your location mode">
+    Select **System location** (GPS) or **ZIP code**, then enter your ZIP if needed.
+  </Step>
+  <Step title="Add a Google Weather API key (optional)">
+    For the best data quality, follow the [Weather setup guide](/configuration/weather-setup) to add your API key. The app works without it using NWS or Open-Meteo.
+  </Step>
+</Steps>
+
+## Automatic refresh
+
+The weather data is refreshed automatically every **10 minutes** while the accessibility service is running. You can also trigger a manual refresh from the expanded weather card.
+
+During a refresh, `weatherRefreshInFlightFlow` is set to `true`, which causes the pill to display the `"..."` and `"Updating..."` indicators described above. The flow resets to `false` once the fetch completes or fails.
+
+The fetched timestamp is stored in `weatherFetchedAt`. The expanded card uses this to show a human-readable `"X minutes ago"` label so you always know how fresh the data is.
+
+## Weather condition codes and visual backdrops
+
+Weather condition codes are a single integer stored in `weatherCode` (and `hourlyWCodes`). The source of the code varies by provider:
+
+- **Open-Meteo** uses WMO weather interpretation codes directly (0 = clear, 61 = rain, 95 = thunderstorm, etc.)
+- **NWS** uses `description_to_code`, which maps short forecast text strings to the internal code
+- **Google Weather** uses `google_condition_to_code`, which maps API type strings like `CLEAR` or `THUNDERSTORM`
+
+The code drives two visual outputs:
+
+1. **Short condition label** — a compact text string shown in the pill (e.g. `"Sunny"`, `"Rainy"`, `"Snow"`)
+2. **Backdrop type** — an integer constant (`WEATHER_BACKDROP_SUNNY = 1`, `WEATHER_BACKDROP_CLOUDY = 0`, `WEATHER_BACKDROP_RAINY = 2`, `WEATHER_BACKDROP_SNOWY = 3`, `WEATHER_BACKDROP_THUNDER = 4`, `WEATHER_BACKDROP_WINDY = 5`) that selects the animated background drawn inside the pill
+
+When the backdrop setting is set to `WEATHER_BACKDROP_LIVE = -1` (the default), the backdrop is computed live from the current or first-hourly condition code each time the overlay renders. You can override this with a fixed backdrop in Settings › Appearance.
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Weather setup" href="/configuration/weather-setup">
+    Configure your API key and location
+  </Card>
+  <Card title="Battery insights" href="/features/battery">
+    Live battery health and runtime estimates
+  </Card>
+  <Card title="Appearance" href="/configuration/appearance">
+    Theme, font, and backdrop settings
+  </Card>
+  <Card title="Accessibility service" href="/reference/accessibility-service">
+    How the overlay service works
+  </Card>
+</CardGroup>

@@ -1,0 +1,166 @@
+---
+title: "Weather setup: location mode, API key, and backdrop style"
+description: "Configure the Status Quar weather pill: choose a location source, enter a ZIP code, add a Google Weather API key, and select a backdrop style."
+---
+
+The weather pill displays the current temperature and conditions directly in your status bar. Before the pill can show live data, you need to tell Status Quar where you are. You can use your device's GPS or enter a US ZIP code manually. An optional Google Weather API key unlocks a premium data source. This page walks you through every step.
+
+## Location mode
+
+<ParamField path="weatherLocationMode" type="integer" default="0">
+  How Status Quar determines your location for weather lookups.
+</ParamField>
+
+<Tabs>
+  <Tab title="System GPS (default)">
+    Status Quar requests your device's current location through the Android location API. The app caches the GPS result for up to one hour to avoid draining the battery. Internal value: `0` (`WEATHER_LOCATION_MODE_SYSTEM`).
+
+    **Requirements:** You must grant the `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` permissions. The app shows a permission request the first time you switch to this mode.
+  </Tab>
+  <Tab title="ZIP code">
+    You supply a five-digit US ZIP code. Status Quar resolves it to latitude/longitude coordinates and uses those for every weather fetch. Internal value: `1` (`WEATHER_LOCATION_MODE_ZIP`).
+
+    **Requirements:** No location permission needed. Only US ZIP codes are supported.
+  </Tab>
+</Tabs>
+
+<Info>
+The location source currently in use is shown in the settings screen. Possible values are `device` (fresh GPS fix), `cache` (recent GPS result), `zip` (ZIP code), `permission` (waiting for permission), `location_off` (location services disabled), and `unavailable`.
+</Info>
+
+## ZIP code entry
+
+<ParamField path="weatherZip" type="string" default="14228">
+  A five-digit US ZIP code used when `weatherLocationMode` is set to ZIP code mode. The default value is `14228` (Buffalo, NY).
+</ParamField>
+
+<Steps>
+  <Step title="Open the weather element editor">
+    In the Status Quar settings screen, tap the **Weather** pill in the placement card at the top of the screen.
+  </Step>
+  <Step title="Switch to ZIP code mode">
+    In the location mode selector, choose **ZIP code**.
+  </Step>
+  <Step title="Enter your ZIP code">
+    Type your five-digit US ZIP code in the ZIP code field.
+  </Step>
+  <Step title="Confirm the input">
+    Tap the keyboard's Done/Return key or tap outside the field. Status Quar commits the value and triggers a weather refresh.
+  </Step>
+</Steps>
+
+<Note>
+ZIP code mode does not require location permission and works on devices where location services are disabled. However, it only covers US postal codes.
+</Note>
+
+## Google Weather API key (optional)
+
+By default, Status Quar fetches weather data from [Open-Meteo](https://open-meteo.com), a free and open-source weather API that covers global locations. If you compile Status Quar from source, you can supply a Google Weather API key to use Google's weather service as the primary source.
+
+<Steps>
+  <Step title="Obtain a Google Weather API key">
+    Follow the Google Cloud documentation to create an API key with access to the Google Weather API.
+  </Step>
+  <Step title="Add the key to local.properties">
+    Open (or create) the `local.properties` file in the root of the Android project and add the following line:
+
+    ```properties local.properties
+    google.weather.api.key=YOUR_KEY_HERE
+    ```
+
+    Replace `YOUR_KEY_HERE` with your actual API key.
+  </Step>
+  <Step title="Build the app">
+    The Gradle build reads `local.properties` and injects the key as `BuildConfig.GOOGLE_WEATHER_API_KEY` at compile time. No key is bundled in release builds distributed through the repository.
+  </Step>
+</Steps>
+
+<Warning>
+Never commit `local.properties` to version control. The file is listed in `.gitignore` by default. Exposing your API key publicly may result in unexpected charges.
+</Warning>
+
+## Weather backdrop
+
+The backdrop is a visual style applied to the weather pill's background to suggest current conditions.
+
+<ParamField path="weatherBackdrop" type="integer" default="-1">
+  The backdrop style for the weather pill capsule. Use `-1` for Live mode or one of the fixed values below.
+</ParamField>
+
+<Tabs>
+  <Tab title="Live (default)">
+    The backdrop updates automatically to match the current weather conditions. Status Quar maps the WMO weather code from the API to one of the five fixed backdrops. Internal value: `-1` (`WEATHER_BACKDROP_LIVE`).
+  </Tab>
+  <Tab title="Fixed">
+    Choose a backdrop that stays constant regardless of actual conditions. This is useful if you want a consistent look or if live backdrop changes are distracting.
+
+    | Name | Value |
+    |---|---|
+    | Cloudy | `0` |
+    | Sunny | `1` |
+    | Rainy | `2` |
+    | Snowy | `3` |
+    | Thunder | `4` |
+    | Windy | `5` |
+  </Tab>
+</Tabs>
+
+## Weather mode
+
+<ParamField path="weatherMode" type="integer" default="0">
+  Reserved setting that controls which weather data view or display mode is active. The exact behavior depends on the build.
+</ParamField>
+
+## Auto-refresh
+
+When a location source is available, Status Quar refreshes weather data automatically every **10 minutes**. Each refresh fetches current conditions and an hourly forecast (temperatures, weather codes, wind speeds).
+
+Cached data is stored in the following DataStore fields and used immediately when the app starts up, so the pill shows the last-known reading even before the first network call completes:
+
+| Field | Content |
+|---|---|
+| `weatherTempF` | Most recent temperature in °F |
+| `weatherCode` | WMO weather condition code |
+| `weatherWindMph` | Wind speed in mph |
+| `hourlyTempsF` | Comma-separated hourly temperatures in °F |
+| `hourlyWCodes` | Comma-separated hourly WMO codes |
+| `hourlyWindsMph` | Comma-separated hourly wind speeds in mph |
+
+## Manual refresh
+
+You can trigger an immediate weather refresh at any time from the weather element editor in the settings screen. Tap the **Refresh** button to discard the cache and fetch new data right away.
+
+## Data sources and coverage
+
+<AccordionGroup>
+  <Accordion title="National Weather Service (NWS)">
+    NWS data is available for US locations only. When your coordinates map to a US point, Status Quar may use the NWS API for higher-resolution forecasts.
+  </Accordion>
+  <Accordion title="Open-Meteo (global fallback)">
+    Open-Meteo is a free, open-source weather API that covers locations worldwide. It serves as the fallback for non-US coordinates and as the primary source when no Google API key is configured.
+  </Accordion>
+  <Accordion title="Google Weather API (optional, US and global)">
+    When you supply a `google.weather.api.key` at build time, Status Quar uses the Google Weather API as the primary source. This may provide more accurate or more timely data in regions where Open-Meteo coverage is limited.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+NWS only covers US locations. If your GPS fix or ZIP code places you outside the US, Status Quar falls back to Open-Meteo automatically.
+</Note>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Weather feature overview" icon="cloud-sun" href="/features/weather">
+    How the weather pill displays conditions and the hourly forecast.
+  </Card>
+  <Card title="Overlay settings" icon="settings" href="/configuration/overlay-settings">
+    How to enable the weather pill in the Display group.
+  </Card>
+  <Card title="Building from source" icon="hammer" href="/build/building-from-source">
+    How to build the app so your Google Weather API key is injected at compile time.
+  </Card>
+  <Card title="Permissions" icon="shield" href="/build/permissions">
+    Location permission requirements for GPS-based weather lookups.
+  </Card>
+</CardGroup>

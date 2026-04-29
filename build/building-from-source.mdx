@@ -1,0 +1,150 @@
+---
+title: "Build and sideload the Status Quar APK from source"
+description: "Clone the Status Quar repository, configure optional API keys, build a debug APK with Gradle, and sideload it onto your Android 10+ device."
+---
+
+Status Quar is distributed as source code only — there is no pre-built APK on an app store. You build it yourself using Android Studio or Gradle, then sideload the resulting APK onto your device via USB. The full process takes about five minutes on a modern machine.
+
+## Build steps
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the repository from GitHub to your local machine:
+
+    ```bash
+    git clone https://github.com/k-k-ai/Status-Quar.git
+    ```
+
+    This creates a `Status-Quar/` directory containing the `overlaybar` Gradle project (the root project name as set in `settings.gradle.kts`).
+  </Step>
+
+  <Step title="Open the project in Android Studio">
+    Open Android Studio, choose **Open**, and select the `Status-Quar/` root folder — not the `app/` subfolder. Android Studio recognises the Gradle project structure automatically.
+
+    <Note>
+      Android Studio Hedgehog (2023.1.1) or newer is required. See [Build requirements](/build/requirements) for the full toolchain list.
+    </Note>
+  </Step>
+
+  <Step title="Add your Google Weather API key (optional)">
+    If you want premium weather data from the Google Weather API, create a `local.properties` file in the project root (`Status-Quar/`) and add the following lines:
+
+    ```properties local.properties
+    sdk.dir=/path/to/android/sdk
+    google.weather.api.key=YOUR_API_KEY_HERE
+    ```
+
+    Replace `/path/to/android/sdk` with the path Android Studio shows in **Settings → Android SDK**. The build script reads `google.weather.api.key` at compile time. If the file does not exist or the key is absent, the field defaults to an empty string and the Google Weather path is silently skipped at runtime.
+
+    <Tip>
+      Android Studio may already generate a `local.properties` file with the correct `sdk.dir` for your machine. If so, just append the `google.weather.api.key` line.
+    </Tip>
+  </Step>
+
+  <Step title="Sync Gradle dependencies">
+    Android Studio automatically triggers a Gradle sync when you open the project. Wait for the sync to complete — the status bar at the bottom shows progress.
+
+    If you prefer the command line, run the following from the project root:
+
+    <Tabs>
+      <Tab title="Linux / macOS">
+        ```bash
+        ./gradlew dependencies
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```powershell
+        .\gradlew.bat dependencies
+        ```
+      </Tab>
+    </Tabs>
+
+    This downloads all declared dependencies (Compose BOM 2024.12.01, Material3 1.3.1, Coil 3, Google Play Services Location, DataStore, and others) from Maven Central and the Google Maven repository.
+  </Step>
+
+  <Step title="Build the debug APK">
+    Run the `assembleDebug` task to produce a debug APK:
+
+    <Tabs>
+      <Tab title="Linux / macOS">
+        ```bash
+        ./gradlew assembleDebug
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```powershell
+        .\gradlew.bat assembleDebug
+        ```
+      </Tab>
+    </Tabs>
+
+    The output APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+  </Step>
+
+  <Step title="Enable USB debugging on your device">
+    Before installing, enable **USB debugging** on your Android device:
+
+    1. Open **Settings → About phone**.
+    2. Tap **Build number** seven times until you see "You are now a developer."
+    3. Go to **Settings → Developer options** and enable **USB debugging**.
+    4. Connect your device to your computer with a USB cable and accept the RSA key prompt on the device.
+
+    <Warning>
+      USB debugging grants elevated access to your device. Disable it when you are done testing.
+    </Warning>
+  </Step>
+
+  <Step title="Install on your device">
+    You can install the debug APK in two ways:
+
+    **Option A — Gradle task (command line):**
+
+    <Tabs>
+      <Tab title="Linux / macOS">
+        ```bash
+        ./gradlew installDebug
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```powershell
+        .\gradlew.bat installDebug
+        ```
+      </Tab>
+    </Tabs>
+
+    **Option B — Android Studio Run button:**
+
+    Select your connected device from the device dropdown in the toolbar and click the green **Run** button (or press `Shift+F10`). Android Studio builds, installs, and launches the app in one step.
+  </Step>
+</Steps>
+
+## Version scheme
+
+Status Quar uses an automatic version scheme driven by two values from `version.properties`:
+
+- **Commit count** — the total number of Git commits on `HEAD`, read by the build script using `git rev-list --count HEAD`.
+- **Build number** — an integer stored in `version.properties` that increments automatically each time you run an `assemble`, `bundle`, or `install` Gradle task.
+
+The version name is formatted as `<commitCount>.<buildHigh>.<buildLow>` (for example, `142.01.03`). The version code is `commitCount × 10 000 + buildNumber`. You do not need to manage these values manually.
+
+## Build configuration reference
+
+| Property | Value |
+|---|---|
+| `applicationId` | `com.example.overlaybar` |
+| `minSdk` | 29 (Android 10) |
+| `targetSdk` | 35 (Android 15) |
+| `compileSdk` | 35 |
+| `compileOptions` | `JavaVersion.VERSION_17` |
+| Android Gradle Plugin | 9.0.1 |
+| Kotlin | 2.2.10 |
+| Compose BOM | 2024.12.01 |
+
+<CardGroup cols={2}>
+  <Card title="Build requirements" icon="wrench" href="/build/requirements">
+    Full list of tools and SDK versions you need before building.
+  </Card>
+  <Card title="Permissions" icon="shield-check" href="/build/permissions">
+    All permissions declared in the manifest and how to grant them.
+  </Card>
+</CardGroup>

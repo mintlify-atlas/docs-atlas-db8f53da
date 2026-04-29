@@ -1,0 +1,165 @@
+---
+title: "Appearance settings: theme, fonts, and pill colors"
+description: "Control the visual style of the Status Quar overlay: theme, font family, font scale, animation speed, italic mode, and per-element pill colors."
+---
+
+The Appearance group in the Status Quar settings screen controls how the overlay looks as a whole. Global settings such as theme and font affect every pill at once; per-element settings let you fine-tune the color, weight, and italic style of individual pills. All values are stored in Jetpack DataStore and take effect immediately.
+
+## Theme mode
+
+<ParamField path="themeMode" type="integer" default="0">
+  Controls whether the overlay follows the system color scheme or uses a fixed light or dark style.
+</ParamField>
+
+<Tabs>
+  <Tab title="Auto (default)">
+    The overlay mirrors the Android system dark-mode setting. When the system switches to dark mode, the overlay follows automatically.
+  </Tab>
+  <Tab title="Light">
+    Forces the overlay into light mode regardless of the system setting. Internal value: `1`.
+  </Tab>
+  <Tab title="Dark">
+    Forces the overlay into dark mode regardless of the system setting. Internal value: `2`.
+  </Tab>
+</Tabs>
+
+## Font family
+
+<ParamField path="fontFamilyChoice" type="integer" default="0">
+  Selects the typeface used for all pill text.
+</ParamField>
+
+<Tabs>
+  <Tab title="Aptos (default)">
+    The sans-serif variant of the Aptos typeface. Aptos is bundled inside the app binary, so it renders consistently on every device regardless of what fonts are installed on Android. Internal value: `0`.
+  </Tab>
+  <Tab title="Aptos Serif">
+    The serif variant of the bundled Aptos typeface. Internal value: `1`.
+  </Tab>
+  <Tab title="System">
+    Uses the default system typeface (`Roboto` on stock Android). Choose this if you want the overlay to blend with the system UI. Internal value: `2`.
+  </Tab>
+</Tabs>
+
+<Note>
+Aptos Sans and Aptos Serif are embedded in the app's assets. Choosing the System font is the only option that depends on what is installed on the device.
+</Note>
+
+## Font scale
+
+<ParamField path="fontScale" type="float" default="1.0" placeholder="0.8 – 1.5">
+  A global multiplier applied to the text size of every pill. The value is clamped between `0.8` and `1.5`.
+</ParamField>
+
+Use font scale to make all pills uniformly larger or smaller without adjusting each element individually. For finer control over a single element, use the per-element **size scale** setting instead (see [Layout](/configuration/layout)).
+
+## Animation speed
+
+<ParamField path="animationSpeed" type="float" default="1.0" placeholder="0.05 – 2.5">
+  A multiplier that controls how quickly overlay transitions animate. The value is clamped between `0.05` and `2.5`.
+</ParamField>
+
+- Values **below 1.0** slow down transitions, which can feel more deliberate on high-refresh-rate displays.
+- Values **above 1.0** speed up transitions, useful if you find the default animation too slow.
+- Setting the value close to `0.05` produces near-instant transitions with minimal motion.
+
+## Global italic mode
+
+<ParamField path="globalItalicMode" type="integer" default="0">
+  Overrides the per-element italic setting for all pills at once.
+</ParamField>
+
+<Tabs>
+  <Tab title="Per element (default)">
+    Each pill respects its own italic toggle. Internal value: `0` (`ITALIC_DEFAULT`).
+  </Tab>
+  <Tab title="Always on">
+    Forces all pills to render in italic, ignoring individual element settings. Internal value: `1` (`ITALIC_FORCE_ON`).
+  </Tab>
+  <Tab title="Always off">
+    Forces all pills to render in regular (non-italic) style, ignoring individual element settings. Internal value: `2` (`ITALIC_FORCE_OFF`).
+  </Tab>
+</Tabs>
+
+## Show capsules
+
+<ParamField path="showCapsules" type="boolean" default="true">
+  Toggles the visible background capsule shape behind each pill's text. When off, pill text floats without a background container.
+</ParamField>
+
+Turning off capsules gives the overlay a minimal look that blends with the status bar background. Pill color and stroke color settings have no visual effect when capsules are hidden.
+
+## Per-element appearance
+
+Each element (Time, Date, Battery, GIF, Weather) has its own set of appearance settings accessible through the Elements editor. Select an element in the placement card at the top of the settings screen to edit it.
+
+### Pill color
+
+<ParamField path="pillColor" type="string" default="">
+  The background fill color of the pill capsule, expressed as an 8-character ARGB hexadecimal string (no `#` prefix). The first two characters are the alpha channel, followed by red, green, and blue.
+</ParamField>
+
+<AccordionGroup>
+  <Accordion title="ARGB hex format explained">
+    Status Quar uses 8-character ARGB hex strings for colors:
+
+    ```
+    AARRGGBB
+    ││││││││
+    ││││││└┘ blue (00–ff)
+    ││││└┘   green (00–ff)
+    ││└┘     red (00–ff)
+    └┘       alpha (00 = fully transparent, ff = fully opaque)
+    ```
+
+    **Examples:**
+
+    | Value | Result |
+    |---|---|
+    | `ff000000` | Fully opaque black |
+    | `ffffffff` | Fully opaque white |
+    | `ffffff00` | Fully transparent (invisible capsule) |
+    | `80ff0000` | 50 % opaque red |
+
+    An empty string (`""`) means no override — the theme default color is used.
+  </Accordion>
+</AccordionGroup>
+
+### Pill stroke color
+
+<ParamField path="pillStrokeColor" type="string" default="">
+  The border/outline color of the pill capsule. Uses the same 8-character ARGB hex format as `pillColor`. An empty string means no visible stroke.
+</ParamField>
+
+### Font weight
+
+<ParamField path="weight" type="integer" default="900">
+  The font weight for the element's text.
+</ParamField>
+
+| Option | Value |
+|---|---|
+| Normal | `400` |
+| Bold | `700` |
+| Black | `900` |
+
+<Note>
+The default weight for most elements is **Black** (`900`). The GIF element defaults to **Normal** (`400`) because it typically shows an animated image rather than text.
+</Note>
+
+### Italic
+
+<ParamField path="italic" type="boolean" default="false">
+  Whether this element's text renders in italic style. This setting is overridden when `globalItalicMode` is set to **Always on** or **Always off**.
+</ParamField>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Layout" icon="layout" href="/configuration/layout">
+    Pill scale, size scale, lane alignment, and element ordering.
+  </Card>
+  <Card title="Overlay settings" icon="settings" href="/configuration/overlay-settings">
+    How to access settings and what each group controls.
+  </Card>
+</CardGroup>

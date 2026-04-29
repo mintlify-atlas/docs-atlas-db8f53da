@@ -1,0 +1,206 @@
+---
+title: "AccessibilityOverlayService lifecycle and state flows"
+description: "Lifecycle, companion object flows, touch dispatch, weather refresh, battery polling, and timer system for the core overlay service."
+---
+
+`AccessibilityOverlayService` is the heart of Status Quar. It extends Android's `AccessibilityService` to gain permission to draw a system-level overlay that sits above every other app, including the launcher. Because it runs as an accessibility service, you must grant it manually in **Settings → Accessibility** before the overlay appears. The service owns the overlay `ComposeView`, handles all sensor subscriptions, drives battery polling, manages the weather refresh cycle, and dispatches touch events to the correct expanded panel.
+
+<Info>
+  The service is declared in `AndroidManifest.xml` with `android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"`. Android enforces this — no other app can bind to it.
+</Info>
+
+---
+
+## Lifecycle
+
+### `onServiceConnected`
+
+Called by Android once the user grants the accessibility permission and the service binds. This is where all initialization happens:
+
+- **Battery receiver** — registers a `BroadcastReceiver` for `ACTION_BATTERY_CHANGED`. Reads initial values from `BatteryManager` and emits a `BatterySnapshot` to `batterySnapshotFlow`.
+- **Compass sensor** — registers a `SensorEventListener` for `TYPE_ROTATION_VECTOR`. Updates `compassHeadingDegreesFlow` as the device rotates.
+- **Weather refresh loop** — starts a coroutine that fetches weather every 10 minutes automatically, and also collects `weatherRefreshRequests` for on-demand refreshes.
+- **Overlay `ComposeView`** — inflates the overlay layout using Jetpack Compose and adds it to the `WindowManager` with `TYPE_ACCESSIBILITY_OVERLAY` window type and zero-width touch windows for each pill.
+- **Touch dispatch layer** — creates per-element transparent `View` windows whose bounds track `interactiveRegionsFlow`, so tapping a pill correctly routes to the right expanded panel.
+
+### `onUnbind`
+
+Called when the service is unbound (the user disables it in Accessibility settings, or the system kills it). Hides the overlay by removing the `ComposeView` from the `WindowManager` and cancels the coroutine scope.
+
+### `onDestroy`
+
+Final cleanup. Unregisters all receivers and sensor listeners, releases `WindowManager` resources, and ensures the coroutine scope is cancelled.
+
+---
+
+## Companion object flows
+
+The companion object exposes `MutableStateFlow` and `MutableSharedFlow` instances as static singletons. Other parts of the app — including `MainActivity` and settings screens — read from these flows without needing a direct reference to the service instance.
+
+<Note>
+  All flows are initialized with safe default values, so collectors never receive a `null` on first emission (except flows typed as `StateFlow<T?>`).
+</Note>
+
+### Stopwatch flows
+
+<ResponseField name="stopwatchRunningFlow" type="MutableStateFlow<Boolean>">
+  Whether the stopwatch is currently counting up. `false` by default.
+</ResponseField>
+
+<ResponseField name="stopwatchStartMillisFlow" type="MutableStateFlow<Long?>">
+  The `System.currentTimeMillis()` value at which the stopwatch last started. `null` when the stopwatch has never been started or has been reset.
+</ResponseField>
+
+<ResponseField name="stopwatchAccumulatedMillisFlow" type="MutableStateFlow<Long>">
+  Milliseconds accumulated across all previous start/stop cycles. The total elapsed time displayed to the user is this value plus the time since `stopwatchStartMillisFlow` (when running).
+</ResponseField>
+
+### Battery flows
+
+<ResponseField name="batterySnapshotFlow" type="MutableStateFlow<BatterySnapshot>">
+  The latest battery reading. Updated by the battery `BroadcastReceiver` and by the polling coroutine. The polling interval adapts: every 5 seconds when a battery panel is expanded, every 15 seconds while discharging, and every 30 seconds while charging.
+</ResponseField>
+
+<ResponseField name="batteryDebugOverrideFlow" type="MutableStateFlow<BatteryDebugState>">
+  Controls synthetic battery override values for development and testing. When `BatteryDebugState.enabled` is `true`, the service applies `apply_to(base)` on each battery snapshot before emitting it downstream. See the [data model reference](/reference/data-model) for field details.
+</ResponseField>
+
+### UI interaction flows
+
+<ResponseField name="interactiveRegionsFlow" type="MutableStateFlow<Map<OverlayElementId, Rect>>">
+  Maps each `OverlayElementId` to its current screen bounds (`android.graphics.Rect`). The `BarUi` composable reports its pill positions here after each layout pass. The touch dispatch layer reads this map to size and position transparent hit-test windows.
+</ResponseField>
+
+<ResponseField name="expandedElementFlow" type="MutableStateFlow<OverlayElementId?>">
+  The element whose expanded panel is currently visible. `null` when all panels are collapsed. Setting this value causes the overlay to animate in the appropriate card.
+</ResponseField>
+
+<ResponseField name="expandedCardBoundsFlow" type="MutableStateFlow<Rect?>">
+  The screen bounds of the currently expanded card. Used to exclude the card area from touch-through so the user can interact with card content.
+</ResponseField>
+
+### Timer flows
+
+<ResponseField name="activeTimerEndMillisFlow" type="MutableStateFlow<Long?>">
+  Unix timestamp in milliseconds when the active countdown timer will expire. `null` when no timer is set.
+</ResponseField>
+
+<ResponseField name="timerSetAtMillisFlow" type="MutableStateFlow<Long?>">
+  Unix timestamp when the current timer was set. Used to calculate elapsed time and the total timer duration for display.
+</ResponseField>
+
+<ResponseField name="timerAlarmActiveFlow" type="MutableStateFlow<Boolean>">
+  `true` when the timer has expired and the alarm (vibration) is currently firing. The overlay shows an alert state until the user dismisses it.
+</ResponseField>
+
+### Weather flows
+
+<ResponseField name="weatherRefreshRequests" type="MutableSharedFlow<Unit>">
+  Emit `Unit` into this shared flow to trigger an immediate weather refresh outside of the automatic 10-minute cycle. The flow uses `extraBufferCapacity = 1` to avoid dropping a request if the collector is briefly busy.
+</ResponseField>
+
+<ResponseField name="weatherRefreshInFlightFlow" type="MutableStateFlow<Boolean>">
+  `true` while a weather network request is in progress. The weather pill shows a loading indicator when this is `true`.
+</ResponseField>
+
+### Sensor flows
+
+<ResponseField name="compassHeadingDegreesFlow" type="MutableStateFlow<Float?>">
+  The device's current heading in degrees (0–360, clockwise from north), derived from `TYPE_ROTATION_VECTOR`. `null` until the first sensor reading arrives or if the device has no rotation vector sensor.
+</ResponseField>
+
+### Legacy flows
+
+These flows remain for compatibility. They may be migrated or removed in a future release.
+
+<ResponseField name="pillBoundsFlow" type="MutableStateFlow<Rect?>">
+  Legacy single-pill bounds. Superseded by `interactiveRegionsFlow`.
+</ResponseField>
+
+<ResponseField name="weatherExpandedFlow" type="MutableStateFlow<Boolean>">
+  Legacy weather expansion flag. Superseded by checking `expandedElementFlow == OverlayElementId.WEATHER`.
+</ResponseField>
+
+---
+
+## Touch dispatch system
+
+The overlay uses a two-layer touch model to work around Android's restrictions on overlays consuming touches:
+
+1. **`interactiveRegionsFlow`** — after each Compose layout pass, `BarUi` writes the screen `Rect` of every visible pill into this map.
+2. **Transparent touch windows** — the service maintains one zero-width `WindowManager` window per `OverlayElementId`. Each window is resized and repositioned to match the corresponding `Rect` from `interactiveRegionsFlow`.
+3. **Touch routing** — when the user taps a window, the service sets `expandedElementFlow` to the matching `OverlayElementId`, which causes the Compose UI to animate in the panel for that element.
+4. **Card exclusion** — once a card is open, `expandedCardBoundsFlow` is written with the card's bounds. The service adds a flag window over the card area so touch events reach the card's Compose content rather than being consumed by the background.
+
+Tapping outside all interactive regions (or tapping the background while a card is open) collapses the expanded panel by setting `expandedElementFlow` to `null`.
+
+---
+
+## Weather refresh
+
+The service runs an automatic weather refresh loop with a 10-minute interval:
+
+```kotlin
+// Pseudo-code — see AccessibilityOverlayService for the actual implementation
+while (true) {
+    fetchWeatherAndUpdateSettings()
+    delay(10.minutes)
+}
+```
+
+You can also trigger a refresh immediately by emitting into `weatherRefreshRequests`:
+
+```kotlin
+AccessibilityOverlayService.weatherRefreshRequests.tryEmit(Unit)
+```
+
+The weather fetch uses the location strategy configured in overlay settings:
+
+- **System location** — requests `ACCESS_FINE_LOCATION` or `ACCESS_COARSE_LOCATION`. Falls back to ZIP code if permission is denied.
+- **ZIP code** — geocodes the stored ZIP to a lat/lon and queries the weather API directly.
+
+`weatherRefreshInFlightFlow` is set to `true` for the duration of the network call and cleared when the result (success or error) is processed.
+
+---
+
+## Battery polling
+
+The service polls `BatteryManager` on a coroutine timer in addition to reacting to broadcast events. The polling interval adapts to reduce unnecessary wake-ups:
+
+| Condition | Interval |
+|-----------|----------|
+| Battery panel is expanded | 5 seconds |
+| Discharging | 15 seconds |
+| Charging | 30 seconds |
+
+Each poll emits a new `BatterySnapshot` to `batterySnapshotFlow`. If `batteryDebugOverrideFlow.enabled` is `true`, the override is applied before emission.
+
+---
+
+## Timer system
+
+The timer is scheduled using `AlarmManager.setExactAndAllowWhileIdle` so it fires even in Doze mode.
+
+<Warning>
+  On Android 12 and later, `SCHEDULE_EXACT_ALARM` requires explicit user approval in **Settings → Apps → Special app access → Alarms & reminders**. If the permission is not granted, timers will not fire at the correct time.
+</Warning>
+
+The scheduling function `schedule_timer_alarm` sets both `activeTimerEndMillisFlow` and `timerSetAtMillisFlow`, then programs the alarm. When the alarm fires:
+
+1. The service receives the `com.example.overlaybar.TIMER_EXPIRED` broadcast.
+2. `timerAlarmActiveFlow` is set to `true`.
+3. The device vibrates using the pattern defined in the service (short–long–short pulses via `VIBRATE` permission).
+4. The overlay displays an alert badge on the time pill.
+
+The user dismisses the alarm by tapping the time pill or the dismiss button in the expanded time panel, which sets `timerAlarmActiveFlow` back to `false` and clears `activeTimerEndMillisFlow`.
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Data model" icon="database" href="/reference/data-model">
+    Full field reference for BatterySnapshot and related types.
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/reference/troubleshooting">
+    Fix common issues with the overlay and battery data.
+  </Card>
+</CardGroup>

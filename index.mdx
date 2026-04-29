@@ -1,133 +1,61 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Status Quar: customizable live Android status bar overlay"
+description: "Status Quar is an Android accessibility overlay that shows real-time pills for battery, weather, time, and more — fully customizable, no root required."
 ---
 
-## Setting up
+Status Quar is an Android app that draws a customizable overlay directly on your status bar using the Android Accessibility Service. It renders live, interactive "pills" — compact capsules for time, date, battery health, weather conditions, and custom GIFs — all without requiring root access. Each pill is independently configurable: choose which side of the screen it appears on, its font, color, size, and stacking order.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Install the app, enable the Accessibility Service, and get your overlay running in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Battery insights" icon="battery-full" href="/features/battery">
+    Live battery health, charge speed, estimated runtime, and capacity learning.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Weather display" icon="cloud-sun" href="/features/weather">
+    Real-time conditions and hourly forecasts from multiple weather data sources.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Configuration" icon="sliders" href="/configuration/overlay-settings">
+    Per-element alignment, color, font, and sizing controls via the in-app settings screen.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Status Quar shows
 
-Everything you need to create world-class documentation.
+Status Quar replaces or augments your stock Android status bar with a fully live overlay. The overlay runs as an Accessibility Service — meaning it sits on top of every app without modifying system files or requiring elevated permissions.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Time & date" icon="clock" href="/features/time-date">
+    Configurable time format, date display, and per-element font and style controls.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="GIF & compass" icon="compass" href="/features/gif-compass">
+    Animate a custom GIF alongside a live compass heading from the rotation sensor.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Build from source" icon="code" href="/build/building-from-source">
+    Clone the repo and sideload the APK on any Android 10+ device.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Troubleshooting" icon="wrench" href="/reference/troubleshooting">
+    Fix common issues with permissions, overlay visibility, and weather data.
   </Card>
-</Columns>
+</CardGroup>
 
-## Make your content agent ready
+## How it works
 
-Make your docs work for humans and AI agents alike.
+<Steps>
+  <Step title="Install the app">
+    Build the APK from source using Android Studio or Gradle and sideload it onto your Android 10+ device.
+  </Step>
+  <Step title="Enable the Accessibility Service">
+    Open the app, tap **Enable Accessibility Service**, then activate **Status Quar Overlay** in your device's Accessibility settings.
+  </Step>
+  <Step title="Configure your overlay">
+    Use the in-app settings to choose which elements to show, which side of the screen to place them on, and how they look.
+  </Step>
+  <Step title="Enjoy your live status bar">
+    Your overlay is now live. Tap any pill to expand it and see detailed information — battery insights, hourly weather, and more.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  Status Quar requires Android 10 (API 29) or higher. No root access is needed — the overlay runs entirely through the standard Android Accessibility Service API.
+</Note>

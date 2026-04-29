@@ -1,0 +1,129 @@
+---
+title: "Time, date, stopwatch, and countdown timer in Status Quar"
+description: "Status Quar shows the current time and date as independent status bar pills, with a built-in stopwatch and countdown timer with vibration alarm."
+---
+
+Time and date are the two always-visible anchors of the Status Quar overlay. The time pill is always on — it is the only element that cannot be hidden. The date pill is optional. Both elements are independently configurable: you can place them on either the left or right lane, adjust font weight and style, scale the pill size, and set a custom offset from the lane edge.
+
+## Time pill
+
+The time pill displays the current time, updated every second (or more frequently when a countdown timer is active). You can toggle between 12-hour and 24-hour formats:
+
+- **12-hour format** — `h:mm a`, e.g. `9:41 AM`
+- **24-hour format** — `HH:mm`, e.g. `21:41`
+
+The format is controlled by the `use24HourTime` setting in `OverlaySettingsSnapshot`. You can change it under Settings › Time element.
+
+The time pill stroke color pulses red when a countdown timer alarm is ringing, providing a clear visual alert without covering the screen.
+
+## Date pill
+
+The date pill shows the current date formatted for the device locale. It is hidden by default when the overlay is first set up and can be shown or hidden at any time under Settings › Display.
+
+When visible, the date pill follows the same font, weight, italic, and size settings as the time pill, but its alignment, order, and offset are configured separately so you can arrange them differently on the status bar.
+
+<Note>
+Setting `showDate = false` in `OverlaySettingsSnapshot` removes the date pill from the layout entirely. The pill takes up no space when hidden.
+</Note>
+
+## Independent element configuration
+
+Each element (TIME and DATE both use `OverlayElementId`) has its own `ElementSettings` record in `OverlaySettingsSnapshot`:
+
+| Setting | What it controls |
+|---|---|
+| `alignment` | Left lane or right lane |
+| `order` | Position relative to other pills on the same side |
+| `pillScale` | Size of the pill capsule |
+| `offsetPx` | Pixel offset from the lane edge |
+| `weight` | Font weight: Normal, Bold, or Black |
+| `italic` | Italic style (respects global italic override) |
+| `pillColor` | Custom pill background color (hex, optional) |
+| `pillStrokeColor` | Custom pill stroke color (hex, optional) |
+| `sizeScale` | Scale applied to the text content inside the pill |
+
+Changes take effect immediately in the live overlay. The settings screen includes a real-time preview of the overlay so you can see adjustments before leaving the editor.
+
+## Sun and moon position math
+
+When weather location data is available (`weatherLat`, `weatherLon` non-zero), the expanded time card uses `TimeSunMath` to compute the next sunrise and sunset times for your coordinates.
+
+The calculation in `compute_sun_times_for_day` (`TimeSunMath.kt:33`) uses a standard solar declination formula:
+
+```kotlin
+val decl = Math.toRadians(-23.45 * Math.cos(Math.toRadians(360.0 / 365.0 * (day_of_year + 10.0))))
+val cos_hour_angle = ((Math.sin(Math.toRadians(-0.833)) - Math.sin(lat_rad) * Math.sin(decl)) /
+    (Math.cos(lat_rad) * Math.cos(decl))).coerceIn(-1.0, 1.0)
+val solar_noon_hours = 12.0 + offset_hours - lon / 15.0
+```
+
+It resolves both today's and tomorrow's events, then picks the next upcoming sunrise and sunset. The result is displayed in the expanded time card as a relative label like `"2h 14m"` (until the event) or `"1h 3m ago"` (if the event already passed today).
+
+The same latitude and longitude feed `solar_brightness` in `BarUi.kt`, which adjusts the visual brightness of weather backdrop animations based on the sun's current elevation angle.
+
+## Stopwatch
+
+The time pill area hosts a built-in stopwatch. Three shared flows in `AccessibilityOverlayService` track its state:
+
+| Flow | Type | Purpose |
+|---|---|---|
+| `stopwatchRunningFlow` | `MutableStateFlow<Boolean>` | Whether the stopwatch is currently ticking |
+| `stopwatchStartMillisFlow` | `MutableStateFlow<Long?>` | Epoch millis when the current run started |
+| `stopwatchAccumulatedMillisFlow` | `MutableStateFlow<Long>` | Total elapsed time from prior runs before the current start |
+
+The elapsed display is formatted by `format_stopwatch` (`TimeSunMath.kt:95`):
+
+- Below one hour: `MM:SS.T` (tenths of a second), e.g. `04:37.2`
+- One hour or more: `H:MM:SS.T`, e.g. `1:12:04.8`
+
+The stopwatch is controlled from the expanded time card. You can start, pause, and reset it without leaving the status bar.
+
+## Countdown timer
+
+The countdown timer lets you set a duration and receive a vibration alarm when it expires. Its state is managed by three flows:
+
+| Flow | Type | Purpose |
+|---|---|---|
+| `activeTimerEndMillisFlow` | `MutableStateFlow<Long?>` | Epoch millis when the timer will fire; `null` when no timer is set |
+| `timerSetAtMillisFlow` | `MutableStateFlow<Long?>` | Epoch millis when the timer was started |
+| `timerAlarmActiveFlow` | `MutableStateFlow<Boolean>` | Whether the alarm is currently ringing |
+
+While the timer is running, the time pill stroke draws a circular arc that drains from full to empty as the countdown progresses. The arc progress is computed as `(remaining / total).coerceIn(0f, 1f)` in `BarUi.kt`.
+
+When the timer fires, `timerAlarmActiveFlow` becomes `true` and the time pill stroke pulses red using an infinite animation. Tapping the pill suppresses the alarm — the `alarmSuppressPulseFlow` triggers a brief green flash to confirm the tap was registered.
+
+<Steps>
+  <Step title="Open the expanded time card">
+    Tap the time pill in the status bar overlay.
+  </Step>
+  <Step title="Set a timer duration">
+    Use the `+8 min` / `-8 min` and `+10 min` / `-10 min` buttons to adjust the countdown. Each button calls `adjust_timer_duration_by` which updates `activeTimerEndMillisFlow` and `timerSetAtMillisFlow`.
+  </Step>
+  <Step title="Wait for the alarm">
+    The arc on the time pill depletes in real time. When the timer expires, the pill pulses red and the device vibrates.
+  </Step>
+  <Step title="Dismiss the alarm">
+    Tap the time pill to stop the vibration and clear the alarm state.
+  </Step>
+</Steps>
+
+<Tip>
+The countdown timer uses `AlarmManager` to fire reliably even when the device screen is off. The vibration alarm continues until you tap the pill or reset the timer.
+</Tip>
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Battery insights" href="/features/battery">
+    Live battery health and runtime estimates
+  </Card>
+  <Card title="GIF and compass" href="/features/gif-compass">
+    Animated GIF and live compass heading pill
+  </Card>
+  <Card title="Layout settings" href="/configuration/layout">
+    Control lane clearances and element spacing
+  </Card>
+  <Card title="Appearance" href="/configuration/appearance">
+    Fonts, theme, and global italic settings
+  </Card>
+</CardGroup>

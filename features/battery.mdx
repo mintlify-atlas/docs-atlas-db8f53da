@@ -1,0 +1,128 @@
+---
+title: "Battery health insights and live pill in Status Quar"
+description: "Status Quar surfaces live battery health, capacity, temperature, charge speed, and session data as a compact pill on your status bar."
+---
+
+The battery pill in Status Quar gives you a real-time snapshot of your device's power state without opening any app. Tap it to expand a full card packed with detailed health insights, capacity estimates, runtime projections, and session statistics — all derived from data the service reads directly from Android's battery APIs and sysfs.
+
+## Live battery pill
+
+The compact pill shows your current battery level as a percentage (`level%`) at a glance. The pill's stroke color changes with charge state to let you read the situation at a distance:
+
+- **Green** — above roughly 50 %, healthy charge
+- **Yellow / amber** — level is getting low
+- **Red** — critically low
+- **Cyan / blue** — actively charging
+- **White** — battery is full
+
+When the device is in Power Save mode, the pill reflects that state in the label shown in the expanded card (`state_label` = `"Power Save"`).
+
+## Expanded battery card
+
+Tap the battery pill to expand it into a full battery card. The card animates from the pill using a spring morph transition and displays up to eight insight tiles arranged in two rows.
+
+The expanded card refreshes its projected values every **5 seconds** while a current reading (`current_ma`) is available, and every **15 seconds** otherwise. Tapping anywhere outside the card collapses it.
+
+## Battery insights explained
+
+Each insight tile shows a headline value and a descriptive label. The tiles are computed by `compute_battery_insights` in `BatterySnapshot.kt`:
+
+<Accordion title="Health %">
+Battery health is the ratio of current full charge capacity to the factory design capacity. The app prefers hardware-reported values, then falls back to the `full_mah / design_mah` ratio from sysfs, and finally uses its own learned estimate. The health source is shown as a sub-label: `"hardware reported"`, `"sysfs ratio"`, or `"estimated health"`.
+</Accordion>
+
+<Accordion title="Session delta (charged in / drained out)">
+Tracks how much charge has been added or consumed since the last plug/unplug event. Displayed as `mAh · %` when both readings are available, e.g. `"312 mAh · 9%"`. The label reads `"added since plugged in"` or `"used since unplugged"`.
+</Accordion>
+
+<Accordion title="Temperature">
+Battery temperature in both Fahrenheit (headline) and Celsius (label), plus a status string:
+
+| Range | Status |
+|---|---|
+| ≥ 40 °C | `running hot` |
+| ≥ 35 °C | `warm` |
+| ≥ 15 °C | `normal temp` |
+| < 15 °C | `cool` |
+</Accordion>
+
+<Accordion title="Power Save mode">
+Shows `"Active"` or `"Off"` with a filled bar when Low Power Mode is on.
+</Accordion>
+
+<Accordion title="Full capacity (mAh)">
+The best available full-charge capacity. The app prefers a hardware-measured `full_mah` reading; if that is absent, it uses its own learned estimate. The tile label says `"measured full capacity"` or `"estimated full capacity · N samples"`.
+</Accordion>
+
+<Accordion title="Estimated runtime / time to full">
+Projects how long until empty (discharging) or until full (charging). The calculation uses the live current reading (`drain_ma` or `charge_ma`) when available, and falls back to the session drain/charge rate in percent-per-hour. The headline formats as `1h 34m` or `47m`.
+</Accordion>
+
+<Accordion title="Charge speed">
+Categorises the incoming charge rate:
+
+| Rate | Label |
+|---|---|
+| ≥ 2,000 mA | `Super fast` |
+| ≥ 1,000 mA | `Fast` |
+| ≥ 500 mA | `Standard` |
+| < 500 mA | `Slow` |
+</Accordion>
+
+<Accordion title="Live current (mA)">
+The instantaneous charge or drain current from `BatteryManager`, formatted as `"1,234 mA"`. Shows `"draining now"` or `"charging now"` in the label. If no current reading is available, the session-based percent-per-hour rate is shown instead.
+</Accordion>
+
+<Accordion title="Session duration">
+How long the current charge or discharge session has been running, formatted as `1h 4m` or `37m`.
+</Accordion>
+
+<Accordion title="Stored charge (mAh remaining)">
+The projected mAh remaining in the battery right now, extrapolated forward from the last snapshot using the current rate.
+</Accordion>
+
+<Accordion title="Power source">
+Whether the device is connected via AC, USB, or Wireless charging, or simply running on battery.
+</Accordion>
+
+## Battery capacity learning
+
+Status Quar builds its own capacity estimate over time because Android does not always expose `full_mah` through public APIs.
+
+Every time you plug in or unplug, the service records a `LearnedCapacitySample` capturing the level delta and mAh delta for that session. To ensure accuracy, a sample is only counted toward the estimate if it meets all of these thresholds:
+
+- **Level delta ≥ 15 %** (`MIN_LEARNED_CAPACITY_DELTA_LEVEL`)
+- **mAh delta ≥ 150 mAh** (`MIN_LEARNED_CAPACITY_DELTA_MAH`)
+
+The app keeps up to **18 samples** (`MAX_LEARNED_CAPACITY_SAMPLES`). Once at least **3 qualifying samples** (`MIN_LEARNED_CAPACITY_SAMPLES_TO_SURFACE`) have been collected, the health percentage is surfaced in the card. Until then, the tile shows `"Learning"` with a progress fraction based on how many samples have been captured so far.
+
+<Note>
+The learned capacity is persisted in DataStore and survives app restarts. It improves in accuracy over the first few full charge/discharge cycles.
+</Note>
+
+## Debug override mode
+
+Settings includes a **Battery debug** section that lets you override every battery field — level, charging state, temperature, learned capacity, cycle count, and session data — with fixed test values. This is useful for testing how the expanded card renders under specific conditions without needing to drain or charge the device.
+
+When the debug override is enabled, the `BatteryDebugState.apply_to` function in `BatterySnapshot.kt` replaces the live snapshot with your configured values. The cycle source is labelled `"debug override"` in the UI so you can tell at a glance that override mode is active.
+
+<Warning>
+Debug override mode is intended for development and testing only. Disable it before relying on the battery insights for real decisions.
+</Warning>
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Weather" href="/features/weather">
+    Live temperature, wind, and hourly forecast pill
+  </Card>
+  <Card title="Time & date" href="/features/time-date">
+    Clock, date, stopwatch, and countdown timer
+  </Card>
+  <Card title="Overlay settings" href="/configuration/overlay-settings">
+    Configure which elements are visible
+  </Card>
+  <Card title="Data model reference" href="/reference/data-model">
+    Full BatterySnapshot field reference
+  </Card>
+</CardGroup>

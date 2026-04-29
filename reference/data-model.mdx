@@ -1,0 +1,345 @@
+---
+title: "Status Quar data model: core types and data classes"
+description: "Complete reference for BatterySnapshot, BatteryInsight, OverlayElementId, and BatteryDebugState — the core types that drive the overlay."
+---
+
+This page documents the core data types used throughout Status Quar. These structures flow between the `AccessibilityOverlayService`, the overlay UI, and the settings system. Understanding them is useful when reading the source, writing tests, or tracing how a displayed value is derived.
+
+## BatterySnapshot
+
+`BatterySnapshot` is an immutable data class that carries everything the app knows about the battery at a point in time. The service updates `batterySnapshotFlow` with a fresh instance every 5–30 seconds depending on the current polling interval.
+
+### Core state fields
+
+<ResponseField name="level" type="Int" required>
+  Battery percentage from 0 to 100.
+</ResponseField>
+
+<ResponseField name="charging" type="Boolean" required>
+  `true` when the device is plugged in and actively charging.
+</ResponseField>
+
+<ResponseField name="full" type="Boolean" required>
+  `true` when the battery is fully charged (typically 100 % with charger connected).
+</ResponseField>
+
+<ResponseField name="power_save" type="Boolean" required>
+  `true` when Android Low Power Mode (Battery Saver) is active.
+</ResponseField>
+
+<ResponseField name="plug_type" type="Int" required>
+  The connection type. Maps to `BatteryManager` constants:
+
+  | Value | Constant | Meaning |
+  |-------|----------|---------|
+  | `1` | `BATTERY_PLUGGED_AC` | AC wall adapter |
+  | `2` | `BATTERY_PLUGGED_USB` | USB connection |
+  | `4` | `BATTERY_PLUGGED_WIRELESS` | Wireless / Qi charging |
+  | `0` | — | Not plugged in |
+</ResponseField>
+
+<ResponseField name="updated_at_millis" type="Long" required>
+  Unix timestamp in milliseconds of the most recent battery reading. Used for projection math in `projected_mah_remaining` and `projected_runtime_minutes`.
+</ResponseField>
+
+### Capacity and health fields
+
+<ResponseField name="mah_remaining" type="Int?">
+  Remaining battery capacity in mAh, read from `BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER`. `null` if the device does not expose this counter.
+</ResponseField>
+
+<ResponseField name="current_ma" type="Int?">
+  Instantaneous current in mA. Positive values indicate charging; negative values indicate discharge. `null` if the device does not expose `BATTERY_PROPERTY_CURRENT_NOW`.
+</ResponseField>
+
+<ResponseField name="temperature_c" type="Float?">
+  Battery temperature in degrees Celsius. `null` if unavailable.
+</ResponseField>
+
+<ResponseField name="design_mah" type="Int?">
+  Factory-rated battery capacity in mAh, read from `/sys/class/power_supply/battery/charge_full_design`. This is the theoretical maximum from the manufacturer.
+</ResponseField>
+
+<ResponseField name="full_mah" type="Int?">
+  Current full-charge capacity in mAh as reported by the hardware or sysfs (`charge_full`). Reflects battery degradation. `null` if the device does not expose this value.
+</ResponseField>
+
+<ResponseField name="learned_full_mah" type="Int?">
+  App-estimated full capacity in mAh derived from accumulated charge and discharge sessions. Built up over time; requires at least 3 sessions covering ≥ 15 % of capacity to be surfaced.
+</ResponseField>
+
+<ResponseField name="learned_sample_count" type="Int" required>
+  Number of capacity samples the app has collected so far. Starts at `0` and increases with each qualifying session. A minimum of 3 samples is required before `learned_full_mah` is shown in the UI.
+</ResponseField>
+
+<ResponseField name="direct_health" type="Int?">
+  Hardware-reported battery health percentage (0–100). Present only on devices that expose this value directly. Takes priority over all other health sources.
+</ResponseField>
+
+<ResponseField name="cycles" type="Float?">
+  Charge cycle count. May come from the system (sysfs) or be manually tracked by the app depending on `cycle_source`.
+</ResponseField>
+
+<ResponseField name="cycle_source" type="String?">
+  Where the cycle count originated. Either `"device reported cycles"`, `"recorded charge cycles"`, or `"debug override"` in debug mode.
+</ResponseField>
+
+### Session fields
+
+Session fields reset each time the device is plugged in or unplugged.
+
+<ResponseField name="session_delta_mah" type="Int?">
+  Milliamp-hours added or consumed since the start of the current session. Positive for charging sessions.
+</ResponseField>
+
+<ResponseField name="session_delta_level" type="Int?">
+  Percentage points of battery level gained or lost since the session started.
+</ResponseField>
+
+<ResponseField name="session_duration_minutes" type="Int?">
+  How many minutes the current charge or discharge session has been running.
+</ResponseField>
+
+<ResponseField name="session_charging" type="Boolean" required>
+  `true` when the current session is a charging session (plugged in), `false` for a discharge session.
+</ResponseField>
+
+---
+
+## Computed properties on BatterySnapshot
+
+These are read-only derived values. They are not stored — they are recalculated each time the property is accessed.
+
+<ResponseField name="estimated_total_mah" type="Int?">
+  Estimates total capacity from the current `mah_remaining` reading and `level`. Excluded from capacity headlines because voltage sag and temperature cause ±10 % swings per snapshot. Used internally for time-to-full math.
+</ResponseField>
+
+<ResponseField name="resolved_full_mah" type="Int?">
+  Returns `full_mah` if available, otherwise falls back to `learned_full_mah`.
+</ResponseField>
+
+<ResponseField name="displayed_total_mah" type="Int?">
+  Best available total capacity for display: `estimated_total_mah` → `resolved_full_mah` → `design_mah`.
+</ResponseField>
+
+<ResponseField name="displayed_mah_remaining" type="Int?">
+  Best available remaining mAh for display. Returns `mah_remaining` directly if present; otherwise estimates from `displayed_total_mah` and `level`.
+</ResponseField>
+
+<ResponseField name="estimated_session_delta_mah" type="Int?">
+  Session delta in mAh. Uses `session_delta_mah` if available; otherwise estimates from `displayed_total_mah` and `session_delta_level`.
+</ResponseField>
+
+<ResponseField name="session_percent_per_hour" type="Int?">
+  Charge or drain rate in percent per hour for the current session. Requires at least 3 minutes of session data.
+</ResponseField>
+
+<ResponseField name="health_percent" type="Int?">
+  Battery health as a percentage. Priority order: `direct_health` → sysfs ratio (`full_mah / design_mah`) → `learned_health_percent` → `cycle_estimated_health_percent`.
+</ResponseField>
+
+<ResponseField name="health_source" type="String?">
+  Describes where the `health_percent` reading came from: `"hardware reported"`, `"sysfs ratio"`, or `"estimated health"`.
+</ResponseField>
+
+<ResponseField name="drain_ma" type="Int?">
+  Current draw in mA while discharging. `null` when charging or when `current_ma` is unavailable.
+</ResponseField>
+
+<ResponseField name="charge_ma" type="Int?">
+  Charge current in mA while charging. `null` when discharging or when `current_ma` is unavailable.
+</ResponseField>
+
+<ResponseField name="time_to_full_minutes" type="Int?">
+  Estimated minutes until the battery reaches 100 %. `null` when not charging or when there is insufficient data.
+</ResponseField>
+
+<ResponseField name="time_remaining_minutes" type="Int?">
+  Estimated minutes of battery life remaining. `null` when charging or when there is insufficient data.
+</ResponseField>
+
+<ResponseField name="plug_label" type="String">
+  Human-readable plug type: `"AC"`, `"USB"`, `"Wireless"`, or `""` (empty string when not plugged in).
+</ResponseField>
+
+<ResponseField name="state_label" type="String">
+  Human-readable battery state: `"Full"`, `"Charging"`, `"Power Save"`, or `"On battery"`.
+</ResponseField>
+
+<ResponseField name="charge_speed_label" type="String?">
+  Qualitative charge speed based on `charge_ma`. `null` when not charging.
+
+  | Range | Label |
+  |-------|-------|
+  | ≥ 2000 mA | `"Super fast"` |
+  | ≥ 1000 mA | `"Fast"` |
+  | ≥ 500 mA | `"Standard"` |
+  | < 500 mA | `"Slow"` |
+</ResponseField>
+
+<ResponseField name="projected_mah_remaining(nowMillis)" type="Int?">
+  Projects remaining mAh forward in time from `updated_at_millis` to `nowMillis` using the current charge or drain rate. Falls back to `displayed_mah_remaining` when rate data is unavailable.
+</ResponseField>
+
+<ResponseField name="projected_runtime_minutes(nowMillis)" type="Int?">
+  Projects remaining runtime or time-to-full in minutes from the current moment. Uses `projected_mah_remaining` internally.
+</ResponseField>
+
+---
+
+## BatteryInsight
+
+`BatteryInsight` represents a single insight card shown in the expanded battery panel. A list of insights is produced by `compute_battery_insights(battery: BatterySnapshot)`.
+
+<ResponseField name="kind" type="InsightKind" required>
+  The category of this insight. Controls which icon and layout the UI applies.
+</ResponseField>
+
+<ResponseField name="headline" type="String" required>
+  The primary value displayed in large text (e.g., `"87%"`, `"Fast"`, `"1h 23m"`).
+</ResponseField>
+
+<ResponseField name="label" type="String" required>
+  The secondary label displayed in smaller text below the headline (e.g., `"battery health"`, `"since plugged in"`).
+</ResponseField>
+
+<ResponseField name="primary_fraction" type="Float?">
+  A 0.0–1.0 value used to drive the insight's progress indicator. `null` when no bar is needed.
+</ResponseField>
+
+<ResponseField name="secondary_fraction" type="Float?">
+  An optional secondary 0.0–1.0 value for a second progress bar. Used to compare session delta against total capacity.
+</ResponseField>
+
+<ResponseField name="active" type="Boolean" required>
+  Whether this insight represents an active or highlighted state (e.g., `true` when Power Save mode is on).
+</ResponseField>
+
+### InsightKind enum
+
+<ResponseField name="CHARGED_IN" type="InsightKind">
+  Energy added to the battery during a charging session.
+</ResponseField>
+
+<ResponseField name="DRAINED_OUT" type="InsightKind">
+  Energy consumed from the battery during a discharge session.
+</ResponseField>
+
+<ResponseField name="CAPACITY" type="InsightKind">
+  Battery capacity or health information.
+</ResponseField>
+
+<ResponseField name="SPEED" type="InsightKind">
+  Charge speed or power source type.
+</ResponseField>
+
+<ResponseField name="WARMTH" type="InsightKind">
+  Battery temperature.
+</ResponseField>
+
+<ResponseField name="POWER_SAVE" type="InsightKind">
+  Low Power Mode / Battery Saver status.
+</ResponseField>
+
+<ResponseField name="RATE" type="InsightKind">
+  Current charge or drain rate in mA or %/hour, and estimated runtime.
+</ResponseField>
+
+<ResponseField name="LEVEL_DELTA" type="InsightKind">
+  Change in battery level or session duration.
+</ResponseField>
+
+---
+
+## OverlayElementId
+
+`OverlayElementId` identifies each interactive element in the status bar overlay. It is used as a key in `interactiveRegionsFlow` and controls which element is expanded when a pill is tapped.
+
+<ResponseField name="TIME" type="OverlayElementId">
+  The clock pill. Always visible; cannot be hidden.
+</ResponseField>
+
+<ResponseField name="DATE" type="OverlayElementId">
+  The date pill. Visibility controlled by `showDate` in overlay settings.
+</ResponseField>
+
+<ResponseField name="BATTERY" type="OverlayElementId">
+  The battery pill. Visibility controlled by `showBattery` in overlay settings. Tapping expands the battery insight panel.
+</ResponseField>
+
+<ResponseField name="GIF" type="OverlayElementId">
+  The animated GIF element. Visibility controlled by `showGif` and requires a valid `gifUri`.
+</ResponseField>
+
+<ResponseField name="WEATHER" type="OverlayElementId">
+  The weather pill. Visibility controlled by `showWeather` in overlay settings. Tapping expands the weather card.
+</ResponseField>
+
+---
+
+## BatteryDebugState
+
+`BatteryDebugState` allows you to override all battery readings with synthetic values for UI development and testing. When `enabled` is `true`, `AccessibilityOverlayService` applies this state on top of real battery data via `apply_to(base: BatterySnapshot)`.
+
+<Warning>
+  Debug overrides replace live sensor data. Disable `enabled` before testing real battery behavior.
+</Warning>
+
+<ResponseField name="enabled" type="Boolean" required>
+  Whether the debug override is active. Default: `false`.
+</ResponseField>
+
+<ResponseField name="level" type="Int" required>
+  Synthetic battery percentage (0–100). Default: `42`.
+</ResponseField>
+
+<ResponseField name="charging" type="Boolean" required>
+  Synthetic charging state. Default: `false`.
+</ResponseField>
+
+<ResponseField name="full" type="Boolean" required>
+  Synthetic fully-charged state. When `true`, `level` is forced to `100` and `charging` is treated as `true`. Default: `false`.
+</ResponseField>
+
+<ResponseField name="powerSave" type="Boolean" required>
+  Synthetic Battery Saver state. Default: `false`.
+</ResponseField>
+
+<ResponseField name="remainingMah" type="Int" required>
+  Synthetic remaining capacity in mAh. Default: `1450`.
+</ResponseField>
+
+<ResponseField name="currentMa" type="Int" required>
+  Synthetic charge or drain current in mA. Default: `620`.
+</ResponseField>
+
+<ResponseField name="temperatureC" type="Float" required>
+  Synthetic battery temperature in Celsius. Default: `34.0`.
+</ResponseField>
+
+<ResponseField name="learnedFullMah" type="Int" required>
+  Synthetic full capacity estimate in mAh. Default: `3250`.
+</ResponseField>
+
+<ResponseField name="cycles" type="Float" required>
+  Synthetic charge cycle count. Default: `287.0`.
+</ResponseField>
+
+<ResponseField name="sessionDeltaLevel" type="Int" required>
+  Synthetic percentage points changed in the current session. Default: `6`.
+</ResponseField>
+
+<ResponseField name="sessionDurationMinutes" type="Int" required>
+  Synthetic session length in minutes. Default: `92`.
+</ResponseField>
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Accessibility service" icon="bolt" href="/reference/accessibility-service">
+    How the service lifecycle and companion flows work.
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/reference/troubleshooting">
+    Fix common issues with the overlay and battery data.
+  </Card>
+</CardGroup>

@@ -1,0 +1,136 @@
+---
+title: "Layout settings: arrange pills in the Status Quar overlay"
+description: "Arrange Status Quar pills in the left and right lanes: alignment, order, offsets, lane clearance, vertical position, and merged-lane mode."
+---
+
+The Layout group in the Status Quar settings screen controls how pills are positioned in the status bar overlay. The overlay divides the status bar into a **left lane** and a **right lane**. Each pill can be assigned to either lane, given a numeric order within that lane, and fine-tuned with a pixel offset. Global spacing settings control the gaps between pills and the clearance from the screen edges.
+
+## Element alignment
+
+<ParamField path="alignment" type="integer" default="0">
+  Which lane the element appears in. `0` places it in the left lane; `1` places it in the right lane.
+</ParamField>
+
+| Value | Lane |
+|---|---|
+| `0` (`ALIGN_LEFT`) | Left lane — pills stack from the left edge inward |
+| `1` (`ALIGN_RIGHT`) | Right lane — pills stack from the right edge inward |
+
+By default, Time, Date, and Battery are in the right lane; GIF and Weather are in the left lane.
+
+## Element order
+
+<ParamField path="order" type="integer" default="0">
+  The position of this element within its lane. Lower values place the pill closer to the screen edge; higher values push it toward the center.
+</ParamField>
+
+Elements within the same lane are sorted by their `order` value before rendering. If two elements share the same order value, their relative position is not guaranteed. Use distinct integers to produce a predictable sequence.
+
+<Tip>
+The settings UI displays order as a 1-based number (order + 1) for readability, but the underlying value stored in DataStore starts from 0.
+</Tip>
+
+## Element offset
+
+<ParamField path="offsetPx" type="integer" default="0">
+  A horizontal pixel offset applied after the lane stacking calculation. Positive values shift the pill toward the center of the screen; negative values shift it toward the edge.
+</ParamField>
+
+Use offset to nudge a pill away from a notch, camera cutout, or system icon without changing its lane order. For coarser adjustments that affect an entire lane, use lane clearance instead.
+
+**Default offsets by element:**
+
+| Element | Default offset |
+|---|---|
+| Time | 16 px |
+| Date | 0 px |
+| Battery | 20 px |
+| GIF | 0 px |
+| Weather | 320 px |
+
+## Element padding
+
+<ParamField path="elementPaddingDp" type="integer" default="0">
+  The gap in density-independent pixels (dp) inserted between adjacent pills within the same lane.
+</ParamField>
+
+Increasing element padding adds breathing room between pills. A value of `0` places pills flush against each other.
+
+## Lane clearance
+
+Lane clearance reserves space at the outermost edge of each lane. This is the primary tool for avoiding notches, punch-hole cameras, and dynamic island-style cutouts.
+
+<ParamField path="leftLaneClearanceDp" type="integer" default="0">
+  Minimum clearance in dp from the left edge of the screen to the first pill in the left lane.
+</ParamField>
+
+<ParamField path="rightLaneClearanceDp" type="integer" default="0">
+  Minimum clearance in dp from the right edge of the screen to the first pill in the right lane.
+</ParamField>
+
+<Info>
+If your device has a centered notch (common on Samsung Galaxy S series), you may need right lane clearance to prevent the time pill from overlapping the camera area.
+</Info>
+
+## Vertical offset
+
+Each lane has an independent vertical offset that shifts all pills in that lane up or down within the status bar.
+
+<ParamField path="leftVerticalOffsetDp" type="integer" default="0">
+  Vertical offset in dp for the left lane. Positive values move pills down; negative values move them up.
+</ParamField>
+
+<ParamField path="rightVerticalOffsetDp" type="integer" default="0">
+  Vertical offset in dp for the right lane. Positive values move pills down; negative values move them up.
+</ParamField>
+
+## Merged lanes
+
+<ParamField path="mergedLanes" type="boolean" default="false">
+  When enabled, the left and right lanes share the same horizontal space. Pills from both lanes are rendered in a single row rather than anchored to opposite edges.
+</ParamField>
+
+<Warning>
+Enabling merged lanes can cause left-lane and right-lane pills to overlap if the combined width exceeds the available status bar space. Reduce pill scale or element count if you see collisions.
+</Warning>
+
+## Pill scale
+
+<ParamField path="pillScale" type="float" default="0.8">
+  A scale multiplier for the overall size of the pill capsule for this element. Affects the capsule container but not the text size directly.
+</ParamField>
+
+Use pill scale to make one pill's capsule larger or smaller relative to others without changing font size. For example, the GIF element defaults to `pillScale = 0.8` and `sizeScale = 2.0` to render an enlarged image inside a standard-size capsule.
+
+## Size scale
+
+<ParamField path="sizeScale" type="float" default="1.0">
+  A per-element multiplier applied to the text (or image) size inside the pill. Combines with the global `fontScale` setting.
+</ParamField>
+
+`sizeScale` is independent of `pillScale`: you can increase text size while keeping the capsule compact, or increase the capsule while keeping text the same size.
+
+## Layout quick reference
+
+<AccordionGroup>
+  <Accordion title="Avoiding a centered notch (e.g. Samsung Galaxy S)">
+    Increase `rightLaneClearanceDp` until the right-lane pills clear the camera cutout. A starting value of around 40–60 dp works for most Galaxy S models, but you may need to adjust it for your specific device.
+  </Accordion>
+  <Accordion title="Centering pills in the status bar">
+    Enable `mergedLanes`, then use `order` and `offsetPx` on each element to place them symmetrically. Alternatively, assign all elements to the same lane and leave the other empty.
+  </Accordion>
+  <Accordion title="Stacking time and date vertically">
+    Status Quar renders pills horizontally in a single row. Vertical stacking is not supported. To display both time and date, assign them to the same lane with adjacent `order` values.
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Appearance" icon="palette" href="/configuration/appearance">
+    Pill color, stroke, font weight, italic, and capsule toggle.
+  </Card>
+  <Card title="Overlay settings" icon="settings" href="/configuration/overlay-settings">
+    Master enable switch and Display group toggles.
+  </Card>
+</CardGroup>

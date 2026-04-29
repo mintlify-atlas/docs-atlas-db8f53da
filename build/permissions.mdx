@@ -1,0 +1,102 @@
+---
+title: "Permissions Status Quar needs and how to grant them"
+description: "Every permission Status Quar declares — Accessibility Service, location, exact alarm, and more — why each is needed, and how to grant the manual ones."
+---
+
+Status Quar declares six permissions in its `AndroidManifest.xml`. Most are granted automatically at install time, but two — the Accessibility Service and location access — require you to take an explicit action after installing. This page explains what each permission does and how to grant the ones that need it.
+
+## Accessibility Service (required)
+
+The Accessibility Service permission is the most important one. It is not a standard `<uses-permission>` entry — it is granted by enabling the service in your device's system settings. Without it, Status Quar cannot draw its overlay.
+
+**Why it is needed:** Status Quar draws its overlay window using `TYPE_ACCESSIBILITY_OVERLAY`, a window type available only to running Accessibility Services. This lets the overlay sit on top of every app without requiring root or system modifications.
+
+**How to grant it:**
+
+<Steps>
+  <Step title="Open Status Quar">
+    Launch the app. The main screen shows a prompt to enable the Accessibility Service if it is not already active.
+  </Step>
+  <Step title="Tap the enable button">
+    Tap **Enable Accessibility Service**. The app deep-links you directly to your device's Accessibility settings.
+  </Step>
+  <Step title="Enable Status Quar Overlay">
+    In **Settings → Accessibility**, find **Status Quar Overlay** (it may be listed under "Downloaded apps" or "Installed services") and toggle it on.
+  </Step>
+  <Step title="Confirm the permission dialog">
+    Android shows a system dialog describing the service's capabilities. Tap **Allow** to activate it.
+  </Step>
+</Steps>
+
+<Warning>
+  If you revoke the Accessibility Service permission (for example, by disabling the service from Settings), the overlay stops drawing immediately. Re-enable it from the same Accessibility settings screen.
+</Warning>
+
+## All declared permissions
+
+The table below lists every permission in the manifest along with its grant method and purpose.
+
+| Permission | Grant method | Purpose |
+|---|---|---|
+| Accessibility Service | Manual — system settings | Draw the overlay window using `TYPE_ACCESSIBILITY_OVERLAY` |
+| `INTERNET` | Automatic at install | Fetch weather data from remote APIs |
+| `ACCESS_FINE_LOCATION` | Runtime prompt | GPS-based weather location |
+| `ACCESS_COARSE_LOCATION` | Runtime prompt (alongside fine) | Network-based weather location fallback |
+| `SCHEDULE_EXACT_ALARM` | Automatic (Android 11 and below); may need extra step on Android 12+ | Fire the countdown timer alarm at an exact time |
+| `VIBRATE` | Automatic at install | Vibrate the device when the countdown timer alarm fires |
+| `SYSTEM_ALERT_WINDOW` | Automatic at install | Legacy overlay fallback path (not the primary overlay mechanism) |
+
+## Permission details
+
+### INTERNET
+
+Status Quar fetches weather conditions, hourly forecasts, and related data from remote HTTP endpoints. The `INTERNET` permission is granted automatically at install time — no action is needed from you.
+
+### ACCESS_FINE_LOCATION and ACCESS_COARSE_LOCATION
+
+Status Quar can determine your current location automatically to show local weather without you entering a ZIP code or city name. It requests both `ACCESS_FINE_LOCATION` (GPS) and `ACCESS_COARSE_LOCATION` (network / cell tower) so the system can choose the most power-efficient source available.
+
+**Runtime grant flow:**
+
+<Steps>
+  <Step title="Open the weather settings">
+    In the Status Quar settings screen, tap **Weather** and enable **Use current location**.
+  </Step>
+  <Step title="Respond to the system prompt">
+    Android shows a system permission dialog asking whether Status Quar can access your location. Choose **While using the app** or **Only this time** — either option is sufficient for weather positioning.
+  </Step>
+  <Step title="If you deny location access">
+    If you deny the prompt, Status Quar falls back to manual location entry. You can enter a ZIP code or city name in the weather settings to continue receiving weather data.
+  </Step>
+</Steps>
+
+<Note>
+  Status Quar uses the Fused Location Provider from Google Play Services (`play-services-location:21.3.0`) for a single low-power location fix. It does not continuously track your location in the background.
+</Note>
+
+### SCHEDULE_EXACT_ALARM
+
+The countdown timer feature fires an alarm at an exact moment using `AlarmManager.setExact()`. The `SCHEDULE_EXACT_ALARM` permission allows this.
+
+On **Android 11 and below**, the permission is granted automatically. On **Android 12 (API 31) and higher**, the system may restrict exact alarms for battery reasons.
+
+<Info>
+  If the countdown timer alarm does not fire on time on Android 12+, go to **Settings → Apps → Status Quar → Battery** and set battery usage to **Unrestricted**. Some devices also expose a dedicated **Alarms & reminders** toggle under **Settings → Apps → Special app access**.
+</Info>
+
+### VIBRATE
+
+When the countdown timer alarm fires, Status Quar vibrates the device as a tactile alert. The `VIBRATE` permission is granted automatically at install time — no action is needed.
+
+### SYSTEM_ALERT_WINDOW
+
+`SYSTEM_ALERT_WINDOW` is declared as a legacy fallback overlay path. It is **not** the mechanism Status Quar uses to draw its primary overlay — that is handled entirely by the Accessibility Service with `TYPE_ACCESSIBILITY_OVERLAY`. This permission is granted automatically and does not require any manual action.
+
+<CardGroup cols={2}>
+  <Card title="Build requirements" icon="wrench" href="/build/requirements">
+    SDK versions, tools, and device requirements before building.
+  </Card>
+  <Card title="Building from source" icon="hammer" href="/build/building-from-source">
+    Step-by-step guide to cloning, building, and sideloading the APK.
+  </Card>
+</CardGroup>

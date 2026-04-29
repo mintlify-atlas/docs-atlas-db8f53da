@@ -1,0 +1,133 @@
+---
+title: "Animated GIF display and live compass heading in Status Quar"
+description: "Status Quar lets you pin an animated GIF to the status bar overlay and display a live compass heading from the device's rotation vector sensor."
+---
+
+Status Quar supports two expressive overlay elements that go beyond information: a custom animated GIF you pick from your device storage, and a live compass heading derived from the device's rotation vector sensor. Both live in the overlay alongside your time, date, battery, and weather pills, and both can be shown simultaneously with independent positioning.
+
+## GIF display
+
+The GIF pill renders any animated GIF from your device's local storage directly in the status bar area. Images are loaded using **Coil 3** (`coil3.compose.AsyncImage`) with crossfade enabled, so the first frame appears smoothly as the file is decoded.
+
+The GIF is clipped to a rounded rectangle (`GIF_SHAPE = RoundedCornerShape(13.dp)`) and respects the `sizeScale` in the element's `ElementSettings`, making it easy to resize it relative to other pills.
+
+The `gif_module` composable in `BarUi.kt` handles rendering:
+
+```kotlin
+AsyncImage(
+    model = ImageRequest.Builder(LocalContext.current)
+        .data(uri)
+        .crossfade(true)
+        .build(),
+    contentDescription = null,
+    modifier = Modifier
+        .size((16 * scale).dp)
+        .clip(GIF_SHAPE)
+)
+```
+
+The GIF is positioned in the **left lane** by default (`alignment = ALIGN_LEFT`, `order = 0`). You can move it to the right lane or change its order relative to other left-lane pills in Settings.
+
+### How to set a GIF
+
+<Steps>
+  <Step title="Open Settings">
+    Launch the Status Quar settings screen from the app launcher or notification.
+  </Step>
+  <Step title="Navigate to the GIF element">
+    Tap **Elements** to expand the section, then select **GIF**.
+  </Step>
+  <Step title="Pick a file from device storage">
+    Tap **Choose GIF** to open the system file picker. Select any `.gif` file from your device storage. The URI is stored in `gifUri` inside `OverlaySettingsSnapshot` using DataStore.
+  </Step>
+  <Step title="Enable the GIF element">
+    Make sure **Show GIF** is toggled on (`showGif = true`). The pill appears immediately in the overlay once both a URI is set and the element is enabled.
+  </Step>
+</Steps>
+
+<Note>
+The GIF pill only renders when `showGif` is `true` **and** `gifUri` is non-null. Toggling the element off hides the pill without clearing the selected file, so your GIF is remembered when you re-enable it.
+</Note>
+
+### Expanded GIF card
+
+Tapping the GIF pill expands it into a **324 × 324 dp** card that plays the animation at full size. The card background is semi-transparent (`surfaceAlpha = 0.34f`) so the status bar remains visible behind it. Tap anywhere outside the card to collapse it.
+
+### Pill appearance
+
+The GIF pill uses a transparent background and border by default (`pillColor = "ffffff00"`, `pillStrokeColor = "ffffff00"`), so the GIF appears to float on the status bar without a visible capsule. You can override these with custom colors in Settings › GIF element if you want the capsule visible.
+
+## Compass heading
+
+The compass reads your device orientation from the **Android rotation vector sensor** (`TYPE_ROTATION_VECTOR`) — one of the most accurate orientation sources Android offers, fusing data from the accelerometer, gyroscope, and magnetometer.
+
+### Sensor setup
+
+When the compass is active, `AccessibilityOverlayService` registers a `SensorEventListener` at `SENSOR_DELAY_UI` rate. Each sensor event computes the azimuth (magnetic bearing) from the rotation matrix:
+
+```kotlin
+SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+SensorManager.getOrientation(rotationMatrix, orientationAngles)
+val azimuthDegrees = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
+```
+
+### Exponential smoothing
+
+Raw sensor readings are noisy. The service applies **exponential smoothing with a factor of 0.18** to produce a stable displayed heading:
+
+```kotlin
+val smoothed = normalize_heading_degrees(
+    previous + shortest_heading_delta(previous, normalized) * 0.18f
+)
+```
+
+`shortest_heading_delta` always picks the shorter arc around the compass circle, preventing the reading from spinning the wrong way when crossing 0°/360°. The smoothed value is published to `compassHeadingDegreesFlow` and read by `BarUi.kt` for display.
+
+### Compass display
+
+The compass heading drives two visual outputs in the overlay:
+
+1. **Bearing value** — the smoothed heading in degrees or as a cardinal direction (N, NE, E, SE, S, SW, W, NW), shown in the overlay
+2. **Clearwayhead arc** — a directional arc drawn on the status bar lane that sweeps left or right based on the bearing relative to north, animating with a 220 ms `tween` easing
+
+The clearwayhead arc progress is computed by `clear_wayhead_progress` and animated using `animateFloatAsState`:
+
+```kotlin
+val clearWayheadProgress by animateFloatAsState(
+    targetValue = clearWayheadProgressTarget,
+    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+    label = "clear_wayhead_progress"
+)
+```
+
+The arc provides an ambient, always-glanceable direction indicator without needing text.
+
+## Combined use
+
+The GIF pill and compass heading are completely independent features. You can enable either one alone or both together. When both are active:
+
+- The **GIF pill** occupies its configured position (left lane, order 0 by default)
+- The **compass arc** is drawn as an overlay on the lane background, not as a separate pill
+
+This means showing your animated GIF does not consume an extra slot that would conflict with the compass, and the compass does not interfere with GIF playback.
+
+<Tip>
+If you want the compass reading visible as text alongside the GIF, position the GIF on the left lane and the compass text in the right lane using their respective element settings.
+</Tip>
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Time & date" href="/features/time-date">
+    Clock, stopwatch, and countdown timer
+  </Card>
+  <Card title="Weather" href="/features/weather">
+    Live temperature and hourly forecast pill
+  </Card>
+  <Card title="Layout settings" href="/configuration/layout">
+    Control lane clearances and element order
+  </Card>
+  <Card title="Overlay settings" href="/configuration/overlay-settings">
+    Enable and configure all overlay elements
+  </Card>
+</CardGroup>

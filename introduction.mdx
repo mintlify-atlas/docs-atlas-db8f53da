@@ -1,0 +1,74 @@
+---
+title: "Status Quar: customizable Android status bar overlay"
+description: "Status Quar is an Android accessibility overlay that renders live, customizable pills on your status bar — no root required, Android 10+ only."
+---
+
+Status Quar is an Android app that draws a set of customizable "pills" — compact, capsule-shaped widgets — directly onto your status bar using the Android Accessibility Service. It surfaces live information like the current time, date, battery health, weather conditions, and a custom GIF or compass heading, all without modifying system files or requiring root access. You configure every pill independently: which side of the screen it lives on, its font, color, scale, and stacking order.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Battery insights" icon="battery-full" href="/features/battery">
+    Live battery level, charge speed, temperature, estimated runtime, and a capacity-learning engine that tracks real-world mAh over time.
+  </Card>
+  <Card title="Weather display" icon="cloud-sun" href="/features/weather">
+    Real-time temperature, wind speed, and hourly forecasts fetched from Google Weather. Supports GPS location or a manual ZIP code.
+  </Card>
+  <Card title="Time & date" icon="clock" href="/features/time-date">
+    Configurable 12/24-hour time and date display with per-element font family, weight, italic, and scale controls.
+  </Card>
+  <Card title="GIF & compass" icon="compass" href="/features/gif-compass">
+    Display an animated GIF from local storage alongside a live compass heading derived from the device rotation sensor.
+  </Card>
+</CardGroup>
+
+## System requirements
+
+Status Quar requires Android 10 (API level 29) or higher. It targets API 35 and must be built from source and sideloaded — it is not available on the Play Store.
+
+The following permissions are declared in the app manifest:
+
+| Permission | Purpose |
+|---|---|
+| `SYSTEM_ALERT_WINDOW` | Fallback overlay path (not used by the Accessibility overlay path) |
+| `INTERNET` | Fetching weather data from the Google Weather API |
+| `VIBRATE` | Timer alarm haptic feedback |
+| `ACCESS_COARSE_LOCATION` | Coarse GPS fix for weather location |
+| `ACCESS_FINE_LOCATION` | Precise GPS fix for weather location |
+| `SCHEDULE_EXACT_ALARM` | Firing the timer alarm at an exact time |
+
+<Note>
+  The Accessibility Service permission (`BIND_ACCESSIBILITY_SERVICE`) is granted by the user through the system Accessibility settings screen — it cannot be requested programmatically.
+</Note>
+
+## How the Accessibility Service approach works
+
+Android's Accessibility Service API lets an app draw views on top of every other app using the `TYPE_ACCESSIBILITY_OVERLAY` window type. This overlay sits above the system UI without modifying it, so no root access, no Magisk modules, and no custom ROMs are needed.
+
+When you activate Status Quar in Accessibility settings, the system binds `AccessibilityOverlayService`. The service calls `WindowManager.addView()` with `TYPE_ACCESSIBILITY_OVERLAY` parameters positioned at the top of the screen, then inflates a Jetpack Compose `ComposeView` into that window. The composable tree re-renders reactively as settings or live data change.
+
+<Warning>
+  Revoking the Accessibility Service permission hides the overlay immediately and stops all data collection. Re-enabling the service in system settings restores it.
+</Warning>
+
+## Architecture overview
+
+The app is written in Kotlin with Jetpack Compose and follows a unidirectional data-flow pattern:
+
+```
+AccessibilityOverlayService
+  └── WindowManager  (TYPE_ACCESSIBILITY_OVERLAY window)
+        └── ComposeView
+              └── BarUi  (root composable, reads OverlaySettingsSnapshot)
+                    ├── TimePill
+                    ├── DatePill
+                    ├── BatteryPill
+                    ├── WeatherPill
+                    └── GifCompassPill
+```
+
+- **`AccessibilityOverlayService`** owns the `WindowManager` view, manages coroutine scopes for weather fetching, battery polling, compass updates, and timer alarms, and exposes shared `StateFlow` objects for live data.
+- **`BarUi`** is the top-level composable that reads the current `OverlaySettingsSnapshot` and decides which pills to render and on which side of the screen.
+- **Individual pill composables** each consume a single slice of state and handle their own tap-to-expand interaction.
+
+Settings are persisted with AndroidX `DataStore` and flow through a `SettingsViewModel` in the companion `MainActivity`, which provides the in-app configuration UI.

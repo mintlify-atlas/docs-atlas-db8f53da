@@ -1,0 +1,66 @@
+---
+title: "Status Quar build requirements: tools and SDK versions"
+description: "Development machine and device requirements for building Status Quar: Android Studio, JDK 17, Android 10+ device, and an optional Google Weather API key."
+---
+
+Before you build Status Quar, make sure your development machine and target device meet the requirements below. The project uses Android Gradle Plugin 9.0.1, compiles to Java 17 bytecode, and targets Android 15 (API 35) — so both your toolchain and your device need to be reasonably up to date.
+
+## Development machine
+
+### Android Studio
+
+Use **Android Studio Hedgehog** (2023.1.1) or any newer release. Android Studio Hedgehog is the first version to fully support Android Gradle Plugin 9.x and the Kotlin 2.x Compose compiler plugin that Status Quar requires.
+
+<Tip>
+  You can download the latest stable release from the [Android Studio download page](https://developer.android.com/studio).
+</Tip>
+
+### JDK 17
+
+The project sets both `sourceCompatibility` and `targetCompatibility` to `JavaVersion.VERSION_17`. Android Studio Hedgehog and later bundle a compatible JDK, so you do not need to install one separately unless you are building from the command line outside of Android Studio.
+
+<Note>
+  If you run Gradle outside Android Studio, verify your active JDK with `java -version`. The output must show a version 17.x build.
+</Note>
+
+### Gradle wrapper
+
+Gradle itself is bundled via the Gradle wrapper (`gradlew` / `gradlew.bat`) included in the repository. You do not need to install Gradle manually — the wrapper downloads the correct version on first use.
+
+## Device requirements
+
+| Requirement | Value |
+|---|---|
+| Minimum Android version | Android 10 (API 29) |
+| Target Android version | Android 15 (API 35) |
+| Root access | Not required |
+| USB debugging | Required for `./gradlew installDebug` |
+
+### Physical device vs. emulator
+
+A physical device is **strongly recommended** for testing. Status Quar's core feature is an Accessibility Service that draws a `TYPE_ACCESSIBILITY_OVERLAY` window on top of the system status bar. Android emulators do not replicate the full Accessibility Service lifecycle reliably, and overlay positioning can differ from real hardware. Testing the overlay, pill interactions, and location-based weather on a real device gives you accurate results.
+
+<Warning>
+  If you use an emulator, the Accessibility Service may start and stop unpredictably, and the overlay may render in unexpected positions. Use a physical device for any meaningful testing.
+</Warning>
+
+## Optional: Google Weather API key
+
+Status Quar can fetch premium weather data using the Google Weather API. This is entirely optional — the app works without it and falls back to an alternative weather source.
+
+To enable the Google Weather API integration, add your key to `local.properties` in the project root before building:
+
+```properties local.properties
+google.weather.api.key=YOUR_API_KEY_HERE
+```
+
+The build script reads this value at compile time and embeds it as a `BuildConfig` field. If the key is absent, the field is set to an empty string and the Google Weather path is skipped at runtime.
+
+<CardGroup cols={2}>
+  <Card title="Building from source" icon="hammer" href="/build/building-from-source">
+    Step-by-step Gradle and Android Studio build guide.
+  </Card>
+  <Card title="Permissions" icon="shield-check" href="/build/permissions">
+    All permissions Status Quar declares and why each one is needed.
+  </Card>
+</CardGroup>

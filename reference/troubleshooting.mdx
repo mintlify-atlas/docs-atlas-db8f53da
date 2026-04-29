@@ -1,0 +1,176 @@
+---
+title: "Troubleshooting common Status Quar overlay problems"
+description: "Solutions for common problems including invisible overlay, missing weather, battery data gaps, timer failures, and GIF display issues."
+---
+
+Most problems with Status Quar fall into one of two categories: a missing permission that Android requires you to grant manually, or a data source on your device that is unavailable or hasn't had enough time to gather samples. Work through the relevant section below to identify and fix the issue.
+
+---
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="Overlay is not visible">
+    The overlay requires the Accessibility Service to be active **and** the `enabled` toggle to be on inside the app.
+
+    **Check the Accessibility Service:**
+
+    1. Open **Settings → Accessibility** on your device.
+    2. Find **Status Quar** in the list and make sure it is turned on.
+    3. Return to the app — the Overlay section should show "Ready and visible".
+
+    **Check the in-app toggle:**
+
+    1. Open the Status Quar app.
+    2. In the **Overlay** settings group, confirm the main toggle is enabled.
+
+    If the service appears enabled but the overlay still does not appear, try disabling and re-enabling the accessibility service. Some Android OEM firmwares aggressively kill accessibility services after a reboot; you may need to add Status Quar to your device's battery optimization whitelist.
+
+    <Tip>
+      On Samsung and Xiaomi devices, look for a "Don't optimize" or "No restrictions" option in battery settings for the app.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Weather is not showing">
+    Weather requires a network connection and either a valid ZIP code or a granted location permission.
+
+    - **No ZIP code set** — open **Configuration → Weather setup** and enter a ZIP code. The default is `14228` but may not be meaningful for your location.
+    - **Location permission denied** — if you denied location permission, the app falls back to your ZIP code automatically. Make sure a correct ZIP code is saved.
+    - **No internet** — verify the device has an active data or Wi-Fi connection. The app requires `INTERNET` permission, which is granted at install time.
+    - **API error** — if the weather service is temporarily unavailable, the pill will show the last cached value or a dash. Wait a few minutes and pull to refresh in the weather panel.
+
+    <Note>
+      Weather is fetched from a public NWS/Open-Meteo endpoint. No API key is required, but the service can be slow during peak periods.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Weather shows stale data">
+    The service refreshes weather automatically every 10 minutes. If you see outdated conditions:
+
+    1. Tap the weather pill to expand the weather card.
+    2. The card shows the age of the last fetch. If it is more than 10 minutes old, the refresh loop may have been interrupted.
+    3. Use the **manual refresh** button in the weather card to trigger an immediate fetch.
+    4. If the issue persists after a manual refresh, check your network connection and confirm the Accessibility Service is still running.
+
+    The refresh loop restarts automatically when the service reconnects, so disabling and re-enabling the service in Accessibility settings also resets the refresh timer.
+  </Accordion>
+
+  <Accordion title="Battery data shows dashes">
+    Dashes (`—`) in the battery panel mean the app could not read mAh data from `BatteryManager` or the sysfs files on your device.
+
+    This is a hardware and firmware limitation — not all Android devices expose `BATTERY_PROPERTY_CHARGE_COUNTER` or the sysfs capacity files. In this case, Status Quar falls back to percentage-only display automatically.
+
+    - The battery percentage, charging state, and plug type always work on every device.
+    - mAh values, current rate (mA), and cycle count require hardware support.
+    - Temperature is available on most devices but not all.
+
+    There is no workaround if your device firmware does not expose these sensors. You can use the [debug override](/reference/data-model#batterydebugstate) in developer settings to preview what the UI looks like with full data.
+  </Accordion>
+
+  <Accordion title="Battery health shows 'Estimating'">
+    "Estimating" means the app has not yet collected enough charge/discharge sessions to calculate a reliable health figure.
+
+    The learning algorithm requires:
+
+    - At least **3 qualifying sessions**
+    - Each session must cover **≥ 15 % of battery level**
+    - Each session must represent **≥ 150 mAh** of change
+
+    The `learned_sample_count` field (shown in the capacity insight as "N health samples captured") tracks progress. Once 3 or more samples are collected, the health estimate appears.
+
+    Simply use your device normally — charge it and let it discharge across several days, and the estimate will populate on its own.
+
+    <Tip>
+      If your device exposes `direct_health` (hardware-reported health), the app uses that immediately without needing to learn from sessions.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Location permission denied">
+    If you deny the location permission, Status Quar automatically falls back to using your configured ZIP code for weather. No action is required — weather continues to work via ZIP code lookup.
+
+    If you want to switch back to GPS-based weather:
+
+    1. Open **Settings → Apps → Status Quar → Permissions**.
+    2. Grant **Location** (precise or approximate).
+    3. In the app, go to **Configuration → Weather setup** and set the location mode to **System location**.
+
+    The location data is used only to look up the nearest weather station and is never stored beyond the in-memory session.
+  </Accordion>
+
+  <Accordion title="Timer not working">
+    On Android 12 and later, exact alarms require a separate permission that is not granted at install time.
+
+    1. Open **Settings → Apps → Status Quar → Special app access** (or search for "Alarms & reminders" in Settings).
+    2. Enable **Alarms & reminders** for Status Quar.
+
+    Without this permission, the timer will still count down visually but the alarm will not fire at the exact moment it expires — Android may delay it by minutes depending on Doze mode.
+
+    <Warning>
+      On some devices the "Alarms & reminders" entry only appears after the app has attempted to schedule its first alarm. Set a timer once, then check the permission settings.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="GIF not displaying">
+    The GIF element requires a GIF file to be selected and still accessible on-device.
+
+    - **No file selected** — open **Configuration → Appearance** (or the GIF element settings) and tap the file picker to choose a `.gif` file.
+    - **File was deleted or moved** — if the file was deleted from your storage or moved to a different path, the stored URI becomes invalid. Re-select the file.
+    - **File is too large** — very large GIF files may fail to load or cause dropped frames. Try a smaller or lower-resolution GIF.
+    - **Show GIF toggle is off** — check **Configuration → Overlay settings** and confirm the GIF element is enabled.
+
+    <Note>
+      Status Quar stores a content URI for the GIF. If you clear the app's data or revoke storage access, you will need to re-select the file.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Pills are overlapping the notch or camera">
+    The overlay tries to stay clear of the status bar area, but every device has different notch sizes and camera cutout positions.
+
+    Adjust the clearance values in **Configuration → Layout**:
+
+    - **Left lane clearance** — adds padding from the left edge of the screen. Increase this if a left-side pill overlaps a punch-hole camera.
+    - **Right lane clearance** — adds padding from the right edge. Increase this if a right-side pill is hidden behind a notch.
+    - **Left/right vertical offset** — shifts all pills on that side up or down independently.
+
+    Changes take effect immediately so you can adjust while watching the overlay in real time.
+  </Accordion>
+
+  <Accordion title="App crashes on startup">
+    A crash on startup is almost always caused by the Accessibility Service being in a bad state — for example, after an app update where the service configuration changed.
+
+    1. Open **Settings → Accessibility** and **disable** the Status Quar service.
+    2. Force-stop the app: **Settings → Apps → Status Quar → Force stop**.
+    3. Reopen the app and re-enable the accessibility service.
+
+    If the crash persists:
+
+    - Check that your Android version meets the minimum requirement (Android 10 / API 29).
+    - Try clearing the app's data in **Settings → Apps → Status Quar → Storage → Clear data**. This resets all settings to defaults.
+    - If the issue is reproducible, open an issue at [github.com/k-k-ai/Status-Quar](https://github.com/k-k-ai/Status-Quar) with the crash log from `adb logcat`.
+
+    <Warning>
+      Clearing app data removes all saved settings including your ZIP code, GIF selection, and layout configuration. Back these up if possible.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Quick tips
+
+- **Check the service first.** Nine out of ten issues are resolved by confirming the Accessibility Service is on and the overlay `enabled` toggle is active.
+- **Battery optimizer exemption.** Add Status Quar to your device's battery optimization whitelist to prevent the service from being killed in the background.
+- **Reboot after permission changes.** Some Android builds do not apply new accessibility or alarm permissions until the next reboot.
+- **Use debug mode for UI testing.** The [BatteryDebugState](/reference/data-model#batterydebugstate) override lets you preview battery UI states without needing a real device in that state.
+- **Check weather age.** The weather card shows when the data was last fetched. If it's older than 10 minutes, try a manual refresh before assuming something is broken.
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Data model" icon="database" href="/reference/data-model">
+    Reference for BatterySnapshot, BatteryInsight, and related types.
+  </Card>
+  <Card title="Accessibility service" icon="bolt" href="/reference/accessibility-service">
+    How the service lifecycle and companion flows work.
+  </Card>
+</CardGroup>

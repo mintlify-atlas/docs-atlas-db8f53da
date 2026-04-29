@@ -1,0 +1,82 @@
+{
+  "projectType": "saas",
+  "projectName": "Status Quar",
+  "projectDescription": "An Android accessibility overlay app that displays customizable live status pills for time, date, battery, weather, and GIFs directly on the Android status bar.",
+  "theme": "almond",
+  "primaryColor": "#5B7FFF",
+  "lightColor": "#EEF2FF",
+  "darkColor": "#1A1F3C",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/battery",
+              "features/weather",
+              "features/time-date",
+              "features/gif-compass"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overlay-settings",
+              "configuration/appearance",
+              "configuration/layout",
+              "configuration/weather-setup"
+            ]
+          },
+          {
+            "group": "Building & Installing",
+            "pages": [
+              "build/requirements",
+              "build/building-from-source",
+              "build/permissions"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/data-model",
+              "reference/accessibility-service",
+              "reference/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Live status bar overlay using Android Accessibility Service",
+    "Rich battery insights: health, capacity (mAh), charge speed, temperature, cycle count",
+    "Real-time weather from Google Weather API, NWS, or Open-Meteo with hourly forecasts",
+    "Customizable pill capsules for time, date, battery, weather, and GIF display",
+    "Compass heading via rotation vector sensor",
+    "Stopwatch and countdown timer with vibration alarm",
+    "Per-element alignment, sizing, color, font weight, and ordering",
+    "Battery capacity learning from charge/discharge sessions",
+    "Debug override mode for live battery state testing"
+  ],
+  "publicApiSurface": [
+    "AccessibilityOverlayService — core overlay lifecycle and data polling",
+    "OverlaySettingsSnapshot — all user-configurable overlay settings",
+    "BatterySnapshot — live battery state with computed health/runtime metrics",
+    "BatteryDebugState — debug override for battery testing",
+    "OverlayElementId (TIME, DATE, BATTERY, GIF, WEATHER) — overlay element identifiers",
+    "status_bar_overlay() — root Compose UI composable for the overlay",
+    "compute_battery_insights() — derives battery insight cards from a BatterySnapshot",
+    "AccessibilityOverlayService.expandedElementFlow — active expanded element state",
+    "AccessibilityOverlayService.batterySnapshotFlow — live battery state flow",
+    "AccessibilityOverlayService.weatherRefreshRequests — manual weather refresh trigger"
+  ]
+}
